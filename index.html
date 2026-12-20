@@ -1387,8 +1387,7 @@ class Container {
                 ctx.fillStyle = '#a16207'; ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1;
                 ctx.beginPath(); ctx.roundRect(sx - 7, sy - 13, 14, 11, 3); ctx.fill(); ctx.stroke();
                 const itemId = this.lootPool[0]?.itemId;
-                ctx.font = '15px sans-serif'; ctx.textAlign = 'center';
-                ctx.fillText(ITEMS[itemId]?.icon || '📦', sx, sy - 14);
+                ArtRenderer.renderItem(ctx, ITEMS[itemId], sx, sy - 14, 18);
             }
         } else if (this.type === 'storage_box') {
             IsoEngine.drawIsoBlock(ctx, sx, sy, 24, '#92400e', '#713f12', '#451a03');
@@ -4551,6 +4550,21 @@ class CityMap {
             elevatedInterior ? '#b09d84' : '#334155',
             elevatedInterior ? '#85745f' : '#1e293b');
         const building = this.buildingFacadeByTile?.get(`${x},${y}`);
+        // Weathered glass, sills and chipped render give each façade a little
+        // readable material detail without altering the house collision grid.
+        if (building && ((x * 7 + y * 11) % 4 === 0)) {
+            const floorCount = Math.max(1, building.floorCount || 1);
+            const top = sy - height;
+            const windowY = top + Math.max(9, height / floorCount * 0.42);
+            const warmWindow = (x * 13 + y * 5) % 5 === 0;
+            ctx.fillStyle = warmWindow ? 'rgba(251,191,36,.78)' : 'rgba(125,211,252,.72)';
+            ctx.strokeStyle = 'rgba(15,23,42,.8)'; ctx.lineWidth = 1.5;
+            ctx.fillRect(sx - 5, windowY, 10, Math.max(7, Math.min(14, height / floorCount * 0.42)));
+            ctx.strokeRect(sx - 5, windowY, 10, Math.max(7, Math.min(14, height / floorCount * 0.42)));
+            ctx.strokeStyle = 'rgba(226,232,240,.62)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(sx, windowY); ctx.lineTo(sx, windowY + 11); ctx.moveTo(sx - 4, windowY + 5); ctx.lineTo(sx + 4, windowY + 5); ctx.stroke();
+            ctx.fillStyle = 'rgba(226,232,240,.62)'; ctx.fillRect(sx - 7, windowY + 12, 14, 2);
+        }
         if (!elevatedInterior && building?.floorCount > 1) {
             // Horizontal slab bands and lit windows make the tower's storeys
             // visible instead of reading as one oversized solid wall.
@@ -4577,9 +4591,31 @@ class CityMap {
         if (!IsoEngine.isVisible(sx, sy, 64, ctx.canvas.width, ctx.canvas.height)) return;
         ctx.save();
         if (['deer', 'lizard', 'goat', 'bear', 'fox', 'boar'].includes(prop.type)) {
-            const icons = { deer: '🦌', lizard: '🦎', goat: '🐐', bear: '🐻', fox: '🦊', boar: '🐗' };
-            ctx.textAlign = 'center'; ctx.font = prop.type === 'bear' ? '32px sans-serif' : '26px sans-serif';
-            ctx.fillText(icons[prop.type], sx, sy);
+            const palettes = {
+                deer: ['#9a633d','#d6aa7d'], goat: ['#d4c5a6','#f1e6d1'], bear: ['#4b382d','#8a6850'],
+                fox: ['#c65d2e','#f2bd7c'], boar: ['#625247','#a18a74'], lizard: ['#61804a','#b3c56d']
+            };
+            const [coat, light] = palettes[prop.type];
+            const scale = prop.type === 'bear' ? 1.45 : prop.type === 'lizard' ? .72 : 1;
+            ctx.translate(sx, sy); ctx.scale(scale, scale);
+            ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0,2,15,5,0,0,Math.PI*2); ctx.fill();
+            const fur = ctx.createLinearGradient(-10,-20,12,2); fur.addColorStop(0,light); fur.addColorStop(.45,coat); fur.addColorStop(1,'#352b25');
+            ctx.fillStyle = fur; ctx.strokeStyle = 'rgba(24,20,18,.8)'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.ellipse(-1,-7,12,7,-.08,0,Math.PI*2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(10,-11,5.5,5,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(13,-9,3.5,2.5,.2,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(11,-13,1.15,0,Math.PI*2); ctx.fill();
+            ctx.strokeStyle = '#241b16'; ctx.lineWidth = 2;
+            for (const lx of [-8,-3,4,8]) { ctx.beginPath(); ctx.moveTo(lx,-3); ctx.lineTo(lx+(lx<0?-1:1),4); ctx.stroke(); }
+            if (prop.type === 'deer' || prop.type === 'goat') {
+                ctx.strokeStyle = prop.type === 'deer' ? '#d8c1a0' : '#786b55'; ctx.lineWidth = 1.8;
+                ctx.beginPath(); ctx.moveTo(10,-15); ctx.lineTo(8,-20); ctx.lineTo(6,-23); ctx.moveTo(8,-20); ctx.lineTo(11,-22); ctx.moveTo(9,-18); ctx.lineTo(13,-20); ctx.stroke();
+            } else if (prop.type === 'bear') {
+                ctx.fillStyle = '#38291f'; ctx.beginPath(); ctx.arc(5,-17,3.1,0,Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(15,-9,1.5,0,Math.PI*2); ctx.fill();
+            } else if (prop.type === 'fox') {
+                ctx.fillStyle = '#f5d2a3'; ctx.beginPath(); ctx.moveTo(12,-12); ctx.lineTo(19,-9); ctx.lineTo(12,-7); ctx.closePath(); ctx.fill();
+            }
             ctx.restore(); return;
         }
         if (prop.type === 'apartment_bed') {
@@ -4788,6 +4824,18 @@ class CityMap {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+
+        // Roof seams, patched plates and subtle grit make metal roofs read as
+        // assembled structures rather than a single flat colored polygon.
+        ctx.save(); ctx.globalAlpha = bld.roofAlpha * 0.45;
+        ctx.strokeStyle = 'rgba(226,232,240,.45)'; ctx.lineWidth = 1;
+        for (let seam = 1; seam < 6; seam++) {
+            const t = seam / 6;
+            const ax = pTop.x + (pRight.x - pTop.x) * t, ay = pTop.y + (pRight.y - pTop.y) * t;
+            const bx = pLeft.x + (pBottom.x - pLeft.x) * t, by = pLeft.y + (pBottom.y - pLeft.y) * t;
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        }
+        ctx.restore();
 
         // 2. 屋頂立體瓦片脊線裝飾
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
@@ -5234,6 +5282,7 @@ class Player extends Entity {
         this.weaponChargeProgress = 0;
         this.chargedWeaponType = null;
         this.lastStairwellId = null;
+        this.stepSoundTimer = 0;
     }
 
     /**
@@ -5266,6 +5315,7 @@ class Player extends Entity {
         this.weaponChargeProgress = 0;
         this.chargedWeaponType = null;
         this.lastStairwellId = null;
+        this.stepSoundTimer = 0;
     }
 
     /**
@@ -5377,6 +5427,13 @@ class Player extends Entity {
             }
         }
 
+        const walking = !game?.drivingVehicle && (input.isMoveUp() || input.isMoveDown() || input.isMoveLeft() || input.isMoveRight());
+        this.stepSoundTimer = Math.max(0, this.stepSoundTimer - dt);
+        if (walking && this.stepSoundTimer <= 0) {
+            game?.sound?.play('step');
+            this.stepSoundTimer = isSprinting ? 0.26 : 0.4;
+        }
+
         if (this.floorLevel > 0 && !cityMap.getBuildingAt(this.x, this.y) && !this.isFlying) {
             this.floorLevel = 0;
             this.z = 0;
@@ -5477,6 +5534,7 @@ class Player extends Entity {
                     const targetY = this.y + aimDy / aimDistance * shotDistance;
                     const shotAngle = Math.atan2(targetY - this.y, targetX - this.x);
                     bullets.push(new Bullet({ x: this.x, y: this.y, z: this.z + 0.5, angle: shotAngle, speed, damage, range: shotDistance, projectileType: chargeWeaponId, floorLevel: this.floorLevel || 0, buildingId: floorBuilding?.id || null, targetX, targetY, targetZ: this.z }));
+                    game?.sound?.play(chargeWeaponId === 'bow' || chargeWeaponId === 'spear' || chargeWeaponId === 'stone' ? 'melee' : 'gun');
                     statusMsg = `${chargeWeaponId === 'spear' ? '長矛' : chargeWeaponId === 'bow' ? '箭矢' : '小石子'}已投出（蓄力 ${Math.round(charge * 100)}%，傷害 ${damage}）。`;
                 } else statusMsg = chargeWeaponId === 'spear' ? '沒有可投擲的長矛。' : chargeWeaponId === 'bow' ? '需要箭矢才能射擊。' : '沒有可投擲的小石子。';
                 this.weaponChargeProgress = 0;
@@ -5736,6 +5794,7 @@ class Player extends Entity {
                 const entry = container.items[i];
                 if (this.inventoryCanReceive(inventory, entry.item, entry.count)) {
                     inventory.addItem(entry.item, entry.count);
+                    game?.sound?.play('pickup');
                     game?.selectNewPlaceable(entry.item);
                     collected += entry.count;
                     container.items.splice(i, 1);
@@ -5844,6 +5903,7 @@ class Player extends Entity {
             const entry = loot.items[i];
             if (!inventory.canAddItem(entry.item, entry.count)) continue;
             inventory.addItem(entry.item, entry.count);
+            game?.sound?.play('pickup');
             game?.selectNewPlaceable(entry.item);
             collected += entry.count;
             loot.items.splice(i, 1);
@@ -5956,6 +6016,7 @@ class Player extends Entity {
         const tool = activeSlot.itemDef?.toolType || 'tool';
         const damage = { axe: 30, pickaxe: 36, wrench: 28, welding_torch: 40, hoe: 20, spear: 32, bow: 18, saw: 25, torch: 16 }[tool] || 16;
         this.cooldownTimer = 0.62;
+        game?.sound?.play('melee');
         this.isSwingingMelee = true; this.swingProgress = 0;
         this.meleeDef = { name: activeSlot.itemDef?.name || '工具', type: 'melee', damage, range: 1.45, knockback: 0.75 };
         this.meleeSwingTriggered = { damage, angle: this.aimAngle, range: 1.45, knockback: 0.75 };
@@ -6053,6 +6114,7 @@ class Player extends Entity {
                 const result = nearby.advanceSearch(dt);
                 if (result?.completed) {
                     nearby.ensureLootGenerated();
+                    game.sound?.play('search');
                     this.searchingContainer = null;
                     game.unlockAchievement?.('first_scavenge');
                     game.openLootUI(nearby);
@@ -7388,6 +7450,55 @@ class TimeSystem {
 }
 
 
+// --- File: js\systems\SoundSystem.js ---
+/** Lightweight synthesized SFX; no external files or network dependency. */
+class SoundSystem {
+    constructor(canvas) {
+        this.context = null;
+        this.master = null;
+        this.lastPlayed = new Map();
+        const unlock = () => {
+            if (!this.context) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextClass) return;
+                this.context = new AudioContextClass();
+                this.master = this.context.createGain();
+                this.master.gain.value = 0.22;
+                this.master.connect(this.context.destination);
+            }
+            if (this.context.state === 'suspended') this.context.resume().catch(() => {});
+        };
+        canvas?.addEventListener('pointerdown', unlock, { passive: true });
+        window.addEventListener('keydown', unlock, { once: true });
+    }
+
+    play(kind = 'ui') {
+        if (!this.context || !this.master || this.context.state !== 'running') return;
+        const now = this.context.currentTime;
+        const previous = this.lastPlayed.get(kind) || 0;
+        if (now - previous < (kind === 'step' ? 0.16 : 0.045)) return;
+        this.lastPlayed.set(kind, now);
+        const profiles = {
+            ui: [620, 0.045, 'sine', 0.07], pickup: [880, 0.09, 'sine', 0.11],
+            melee: [118, 0.11, 'sawtooth', 0.12], gun: [72, 0.16, 'square', 0.18],
+            search: [310, 0.075, 'triangle', 0.07], craft: [520, 0.19, 'triangle', 0.11],
+            fire: [180, 0.22, 'sawtooth', 0.055], step: [95, 0.055, 'triangle', 0.035],
+            reload: [410, 0.12, 'square', 0.07], damage: [64, 0.19, 'sawtooth', 0.14]
+        };
+        const [frequency, duration, wave, volume] = profiles[kind] || profiles.ui;
+        const oscillator = this.context.createOscillator();
+        const gain = this.context.createGain();
+        oscillator.type = wave;
+        oscillator.frequency.setValueAtTime(frequency, now);
+        oscillator.frequency.exponentialRampToValueAtTime(Math.max(35, frequency * (kind === 'pickup' || kind === 'craft' ? 1.55 : 0.62)), now + duration);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        oscillator.connect(gain); gain.connect(this.master);
+        oscillator.start(now); oscillator.stop(now + duration + 0.01);
+    }
+}
+
+
 // --- File: js\ui\Notification.js ---
 /**
  * js/ui/Notification.js
@@ -7471,6 +7582,76 @@ class NotificationSystem {
             ctx.fillText(notif.text, canvasW / 2, y);
         }
 
+        ctx.restore();
+    }
+}
+
+
+// --- File: js\ui\ArtRenderer.js ---
+/**
+ * Original, resolution-independent survival item illustrations.
+ * Drawn with Canvas so the game remains self-contained and works offline.
+ */
+class ArtRenderer {
+    static renderItem(ctx, item, x, y, size = 32) {
+        if (!item) return;
+        const id = item.id || item.itemDef?.id || '';
+        const def = item.itemDef || item;
+        const tool = def.toolType || '';
+        const weapon = item.type === 'weapon';
+        const s = size / 32;
+        ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+        ctx.shadowColor = 'rgba(0,0,0,.48)'; ctx.shadowBlur = 3;
+        ctx.fillStyle = 'rgba(15,23,42,.48)'; ctx.beginPath(); ctx.ellipse(0, 11, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+
+        if (weapon || ['pistol','shotgun','rifle','crossbow'].includes(id)) {
+            const metal = ctx.createLinearGradient(-12,-5,10,5); metal.addColorStop(0,'#e2e8f0'); metal.addColorStop(.45,'#64748b'); metal.addColorStop(1,'#1e293b');
+            ctx.rotate(-.25); ctx.fillStyle=metal; ctx.strokeStyle='#0f172a'; ctx.lineWidth=1.5;
+            if (id === 'crossbow' || id.includes('crossbow')) {
+                ctx.beginPath();ctx.moveTo(-12,-2);ctx.lineTo(12,-2);ctx.lineTo(9,2);ctx.lineTo(-9,2);ctx.closePath();ctx.fill();ctx.stroke();
+                ctx.strokeStyle='#d6a45b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-12,-10);ctx.lineTo(-7,0);ctx.lineTo(-12,10);ctx.moveTo(-12,-10);ctx.quadraticCurveTo(0,-6,12,-3);ctx.moveTo(-12,10);ctx.quadraticCurveTo(0,6,12,3);ctx.stroke();
+            } else {
+                ctx.beginPath();ctx.roundRect(-11,-5,22,9,2);ctx.fill();ctx.stroke();
+                ctx.fillStyle='#334155';ctx.fillRect(4,-3,9,4);ctx.fillStyle='#7c2d12';ctx.beginPath();ctx.moveTo(-5,3);ctx.lineTo(2,3);ctx.lineTo(0,11);ctx.lineTo(-5,9);ctx.closePath();ctx.fill();
+                ctx.fillStyle='#cbd5e1';ctx.fillRect(-7,-7,3,2);ctx.fillRect(2,-7,3,2);ctx.fillStyle='#0f172a';ctx.fillRect(7,-2,5,3);
+            }
+        } else if (tool || ['knife','stone','rock','scrap_metal','wood_plank','coal','charcoal','rope','copper_wire'].includes(id)) {
+            if (id === 'stone' || id === 'rock' || id === 'coal' || id === 'charcoal') {
+                const stoneGrad=ctx.createLinearGradient(-8,-11,8,9);stoneGrad.addColorStop(0,id==='coal'||id==='charcoal'?'#94a3b8':'#e2e8f0');stoneGrad.addColorStop(1,id==='coal'||id==='charcoal'?'#111827':'#475569');
+                ctx.fillStyle=stoneGrad;ctx.strokeStyle='#0f172a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-11,4);ctx.lineTo(-8,-5);ctx.lineTo(-2,-11);ctx.lineTo(6,-8);ctx.lineTo(11,0);ctx.lineTo(6,8);ctx.lineTo(-5,10);ctx.closePath();ctx.fill();ctx.stroke();
+                ctx.strokeStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.moveTo(-7,-4);ctx.lineTo(-2,-8);ctx.lineTo(2,-7);ctx.stroke();
+            } else if (id === 'scrap_metal') {
+                ctx.fillStyle='#7b8790';ctx.strokeStyle='#dbe3e8';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-11,-7);ctx.lineTo(5,-10);ctx.lineTo(10,-5);ctx.lineTo(8,8);ctx.lineTo(-7,10);ctx.lineTo(-11,4);ctx.closePath();ctx.fill();ctx.stroke();ctx.strokeStyle='#46515a';ctx.beginPath();ctx.moveTo(-7,-4);ctx.lineTo(5,5);ctx.moveTo(3,-7);ctx.lineTo(-2,7);ctx.stroke();
+            } else if (id === 'wood_plank' || id === 'wood') {
+                ctx.fillStyle='#9a6136';ctx.strokeStyle='#432819';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(-10,-8,20,16,2);ctx.fill();ctx.stroke();ctx.strokeStyle='#d8a96e';ctx.beginPath();ctx.moveTo(-6,-5);ctx.lineTo(7,-5);ctx.moveTo(-6,0);ctx.lineTo(6,0);ctx.moveTo(-5,5);ctx.lineTo(7,5);ctx.stroke();
+            } else if (id.includes('rope') || id.includes('wire')) {
+                ctx.strokeStyle=id.includes('wire')?'#d3a92f':'#c89a5c';ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(0,0,8,10,.4,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#f1d29d';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(0,0,4,6,.4,0,Math.PI*2);ctx.stroke();
+            } else {
+                const wood=ctx.createLinearGradient(-8,-8,8,8);wood.addColorStop(0,'#d6a45b');wood.addColorStop(1,'#713f12');ctx.strokeStyle='#27190f';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-4,9);ctx.lineTo(5,-5);ctx.stroke();ctx.fillStyle=wood;
+                const head=tool==='axe'||id==='axe'?[[-8,-8],[5,-9],[7,-4],[2,0],[-7,-1]]:tool==='pickaxe'||id==='pickaxe'?[[-9,-7],[8,-8],[7,-4],[-7,-3]]:tool==='wrench'||id==='wrench'?[[-7,-9],[-2,-9],[1,-4],[7,2],[9,8],[5,9],[-1,3],[-7,-3]]:tool==='hoe'||id==='hoe'?[[-7,-6],[8,-6],[7,-2],[-7,-2]]:tool==='saw'||id==='saw'?[[-10,-8],[9,-8],[7,-3],[-8,-3]]:tool==='torch'||id==='torch'?[[-5,-11],[5,-11],[4,-3],[-4,-3]]:[[-8,-7],[7,-7],[7,-2],[-8,-2]];
+                ctx.beginPath();ctx.moveTo(...head[0]);for(const p of head.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fill();ctx.strokeStyle='#334155';ctx.lineWidth=1;ctx.stroke();
+                if(tool==='wrench'||id==='wrench'){ctx.fillStyle='#0f172a';ctx.beginPath();ctx.arc(-6,-7,2,0,Math.PI*2);ctx.fill();}
+                if(tool==='torch'||id==='torch'||id==='lighter'){ctx.fillStyle='#f97316';ctx.beginPath();ctx.moveTo(0,-14);ctx.quadraticCurveTo(6,-9,1,-5);ctx.quadraticCurveTo(-4,-8,0,-14);ctx.fill();}
+                if(id==='knife'){ctx.fillStyle='#94a3b8';ctx.beginPath();ctx.moveTo(-2,-5);ctx.lineTo(12,-10);ctx.lineTo(5,-1);ctx.closePath();ctx.fill();}
+            }
+        } else if (['water_bottle','dirty_water','wood_gas','gas_canister'].includes(id) || def.category === 'drink') {
+            const glass=ctx.createLinearGradient(-8,0,8,0);glass.addColorStop(0,'#1e3a5f');glass.addColorStop(.35,'#93c5fd');glass.addColorStop(.7,'#dbeafe');glass.addColorStop(1,'#2563eb');
+            ctx.fillStyle=glass;ctx.strokeStyle='#0f172a';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-6,-8);ctx.lineTo(-4,-11);ctx.lineTo(4,-11);ctx.lineTo(6,-7);ctx.lineTo(7,8);ctx.quadraticCurveTo(0,12,-7,8);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#334155';ctx.fillRect(-4,-13,8,3);ctx.fillStyle='rgba(255,255,255,.72)';ctx.fillRect(-4,-5,2,9);
+        } else if (def.category === 'food' || def.category === 'seed' || id.includes('seed') || id.includes('berries') || id.includes('plant')) {
+            if (id.includes('seed')) { ctx.fillStyle='#9a5b2e';ctx.strokeStyle='#f5deb3';ctx.lineWidth=1.2;for(const [sx,sy,r] of [[-5,1,3],[2,-4,3],[6,4,2.5]]){ctx.beginPath();ctx.ellipse(sx,sy,r,r*1.5,.4,0,Math.PI*2);ctx.fill();ctx.stroke();} }
+            else if (id.includes('berries')) {for(const [sx,sy] of [[-5,1],[1,-4],[6,2],[0,5]]){ctx.fillStyle='#be123c';ctx.strokeStyle='#fecdd3';ctx.lineWidth=1;ctx.beginPath();ctx.arc(sx,sy,4,0,Math.PI*2);ctx.fill();ctx.stroke();}ctx.strokeStyle='#65a30d';ctx.beginPath();ctx.moveTo(-1,-7);ctx.lineTo(2,-11);ctx.stroke();}
+            else {ctx.fillStyle='#64748b';ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(-9,-10,18,20,3);ctx.fill();ctx.stroke();ctx.fillStyle='#cbd5e1';ctx.fillRect(-7,-6,14,3);ctx.fillStyle='#991b1b';ctx.fillRect(-6,-1,12,6);ctx.fillStyle='#fef3c7';ctx.font='bold 5px sans-serif';ctx.textAlign='center';ctx.fillText('FOOD',0,3);}
+        } else if (def.category === 'deployable') {
+            const body=ctx.createLinearGradient(-10,-9,10,10);body.addColorStop(0,'#d6a45b');body.addColorStop(.45,'#925b30');body.addColorStop(1,'#334155');ctx.fillStyle=body;ctx.strokeStyle='#0f172a';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-11,-5);ctx.lineTo(0,-11);ctx.lineTo(11,-5);ctx.lineTo(11,7);ctx.lineTo(0,12);ctx.lineTo(-11,7);ctx.closePath();ctx.fill();ctx.stroke();ctx.strokeStyle='#e2e8f0';ctx.beginPath();ctx.moveTo(-11,-5);ctx.lineTo(0,1);ctx.lineTo(11,-5);ctx.moveTo(0,1);ctx.lineTo(0,12);ctx.stroke();ctx.fillStyle='#fbbf24';ctx.fillRect(-2,-5,4,3);
+        } else if (def.category === 'ammo') {
+            const bullet = (bx, by, scale) => { ctx.save(); ctx.translate(bx,by); ctx.scale(scale,scale); ctx.fillStyle='#c99b3a';ctx.strokeStyle='#442e12';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-4,5);ctx.lineTo(-4,-3);ctx.quadraticCurveTo(0,-11,4,-3);ctx.lineTo(4,5);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#e2e8f0';ctx.fillRect(-4,3,8,3);ctx.restore(); };
+            bullet(-5,2,.8); bullet(4,-2,1);
+        } else if (def.category === 'medical') {
+            ctx.fillStyle='#be123c';ctx.strokeStyle='#fecdd3';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(-10,-9,20,18,4);ctx.fill();ctx.stroke();ctx.fillStyle='#fff1f2';ctx.fillRect(-2,-6,4,12);ctx.fillRect(-6,-2,12,4);ctx.strokeStyle='rgba(255,255,255,.45)';ctx.beginPath();ctx.moveTo(-7,7);ctx.lineTo(7,-7);ctx.stroke();
+        } else {
+            ctx.fillStyle='#64748b';ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(-9,-9,18,18,4);ctx.fill();ctx.stroke();ctx.fillStyle='#cbd5e1';ctx.fillRect(-6,-4,12,2);ctx.fillRect(-6,1,8,2);
+        }
         ctx.restore();
     }
 }
@@ -7584,7 +7765,7 @@ class HUD {
             const col = i % cols, row = Math.floor(i / cols), cx = x + 16 + col * cellW, cy = y + 58 + row * cellH;
             ctx.fillStyle = 'rgba(30,41,59,0.9)'; ctx.strokeStyle = 'rgba(148,163,184,0.55)';
             ctx.fillRect(cx, cy, cellW - 5, cellH - 5); ctx.strokeRect(cx, cy, cellW - 5, cellH - 5);
-            ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(item.icon || '📦', cx + (cellW - 5) / 2, cy + 26);
+            ArtRenderer.renderItem(ctx, item, cx + (cellW - 5) / 2, cy + 22, 25);
             ctx.font = '9px sans-serif'; ctx.fillStyle = '#cbd5e1'; ctx.fillText(item.name.slice(0, 10), cx + (cellW - 5) / 2, cy + 43);
         }
         ctx.restore();
@@ -7825,8 +8006,7 @@ class HUD {
             ctx.strokeStyle = row === 0 && index % 9 === game.input.selectedHotbarIndex ? '#fef08a' : '#475569'; ctx.lineWidth = 1;
             ctx.beginPath(); ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 3); ctx.fill(); ctx.stroke();
             if (item) {
-                ctx.fillStyle = '#f8fafc'; ctx.font = Math.min(20, rect.w * 0.7) + 'px sans-serif'; ctx.textAlign = 'center';
-                ctx.fillText(item.itemDef?.icon || (item.type === 'weapon' ? '🔫' : '📦'), rect.x + rect.w / 2, rect.y + rect.h * 0.72);
+                ArtRenderer.renderItem(ctx, item, rect.x + rect.w / 2, rect.y + rect.h * 0.55, Math.min(30, rect.w * 0.82));
             }
         });
         ctx.restore();
@@ -8012,8 +8192,7 @@ class HUD {
             ctx.lineWidth = active ? 2 : 1;
             ctx.beginPath(); ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 4); ctx.fill(); ctx.stroke();
             if (item) {
-                ctx.fillStyle = '#f8fafc'; ctx.font = Math.min(23, rect.w * 0.52) + 'px sans-serif'; ctx.textAlign = 'center';
-                ctx.fillText(item.itemDef?.icon || (item.type === 'weapon' ? '🔫' : '📦'), rect.x + rect.w / 2, rect.y + rect.h * 0.64);
+                ArtRenderer.renderItem(ctx, item, rect.x + rect.w / 2, rect.y + rect.h * 0.48, Math.min(32, rect.w * 0.8));
                 ctx.fillStyle = '#fef08a'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'right';
                 ctx.fillText(item.type === 'weapon' ? '武器' : 'x' + item.count, rect.x + rect.w - 3, rect.y + rect.h - 3);
             } else {
@@ -8024,8 +8203,7 @@ class HUD {
         if (game.inventoryDragSource !== null && game.input.isAttackPressed()) {
             const dragged = game.inventory.getSlot(game.inventoryDragSource);
             if (dragged) {
-                ctx.globalAlpha = 0.84; ctx.font = '28px sans-serif'; ctx.textAlign = 'center';
-                ctx.fillText(dragged.itemDef?.icon || '📦', game.input.mousePos.x, game.input.mousePos.y);
+                ctx.globalAlpha = 0.84; ArtRenderer.renderItem(ctx, dragged, game.input.mousePos.x, game.input.mousePos.y, 30);
                 ctx.globalAlpha = 1;
             }
         }
@@ -8494,9 +8672,7 @@ class HUD {
                         ctx.fillText(`${slot.loadedAmmo}`, sx + slotSize - 8, startY + slotSize - 4);
                     }
                 } else if (slot.type === 'item') {
-                    ctx.font = '18px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(slot.itemDef.icon, sx + slotSize / 2, startY + slotSize / 2 + 3);
+                    ArtRenderer.renderItem(ctx, slot, sx + slotSize / 2, startY + slotSize / 2, Math.min(27, slotSize * 0.76));
 
                     // 堆疊數量
                     ctx.fillStyle = '#fef08a';
@@ -8935,8 +9111,7 @@ class HUD {
             ctx.fillStyle = row === 0 ? '#7dd3fc' : '#64748b'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left';
             ctx.fillText(row === 0 ? `[${col + 1}]` : `${index + 1}`, x + 4, y + 11);
             if (item) {
-                ctx.fillStyle = '#f8fafc'; ctx.font = '21px sans-serif'; ctx.textAlign = 'center';
-                ctx.fillText(item.itemDef?.icon || (item.type === 'weapon' ? '🔫' : '📦'), x + slotSize / 2, y + slotSize / 2 + 4);
+                ArtRenderer.renderItem(ctx, item, x + slotSize / 2, y + slotSize / 2, Math.min(30, slotSize * 0.78));
                 ctx.fillStyle = '#fef08a'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'right';
                 ctx.fillText(item.type === 'weapon' ? '武器' : `x${item.count}`, x + slotSize - 4, y + slotSize - 4);
             }
@@ -8944,8 +9119,7 @@ class HUD {
         if (game.inventoryDragSource !== null && game.input.isAttackPressed()) {
             const dragged = game.inventory.getSlot(game.inventoryDragSource);
             if (dragged) {
-                ctx.globalAlpha = 0.82; ctx.font = '28px sans-serif'; ctx.textAlign = 'center';
-                ctx.fillText(dragged.itemDef?.icon || (dragged.type === 'weapon' ? '🔫' : '📦'), game.input.mousePos.x, game.input.mousePos.y);
+                ctx.globalAlpha = 0.82; ArtRenderer.renderItem(ctx, dragged, game.input.mousePos.x, game.input.mousePos.y, 30);
                 ctx.globalAlpha = 1;
             }
         }
@@ -9056,10 +9230,11 @@ class HUD {
                 ctx.stroke();
 
                 // 圖示與名稱
+                ArtRenderer.renderItem(ctx, entry.item, dx + 39, iy + 21, 22);
                 ctx.fillStyle = '#f8fafc';
                 ctx.font = '14px sans-serif';
                 ctx.textAlign = 'left';
-                ctx.fillText(`${entry.item.icon || '📦'} ${entry.item.name}`, dx + 30, iy + 26);
+                ctx.fillText(entry.item.name, dx + 58, iy + 26);
 
                 // 數量標籤
                 ctx.fillStyle = '#fef08a';
@@ -9420,6 +9595,10 @@ class Game {
     constructor(canvas) {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
+        this.sound = new SoundSystem(canvas);
+        canvas.addEventListener('pointerdown', () => {
+            if (this.state !== 'playing' || this.pauseOpen || this.inventoryOpen || this.lootingContainer || this.guideOpen || this.vehicleUI || this.engineUI || this.campfireUI || this.retortUI) this.sound.play('ui');
+        }, { passive: true });
         this.voxelRenderer = new VoxelRenderer(document.getElementById('world3d'));
         this.use3DMode = true;
 
@@ -9719,11 +9898,13 @@ class Game {
     openLootUI(container) {
         this.lootingContainer = container;
         this.lootingScroll = 0;
+        this.sound.play('ui');
     }
 
     closeLootUI() {
         this.lootingContainer = null;
         this.lootingScroll = 0;
+        this.sound.play('ui');
     }
 
     toggleInventoryUI() {
@@ -9731,6 +9912,7 @@ class Game {
         this.inventoryTab = 'bag';
         this.inventorySelectedSlot = null;
         this.craftingAtWorkbench = false;
+        this.sound.play('ui');
     }
 
     getAimedTarget(mx = this.input.mousePos.x, my = this.input.mousePos.y) {
@@ -10194,6 +10376,8 @@ class Game {
 
     openCampfireUI(fire) {
         this.campfireUI = fire;
+        this.sound.play('ui');
+        this.sound.play('ui');
         this.fireIgniteArmed = false;
         fire.igniteProgress = 0;
         fire.grillSlots ||= Array.from({ length: 4 }, () => null);
@@ -10390,6 +10574,7 @@ class Game {
                 if (fire.igniteProgress >= ignition[0]) {
                     fire.kindling--;
                     fire.isLit = true;
+                    this.sound.play('fire');
                     fire.burnTimer = Math.max(fire.burnTimer, 0);
                     fire.burnDamageTimer = 0;
                     fire.igniteProgress = 0;
@@ -10537,6 +10722,7 @@ class Game {
             }
         }
         this.notifications.add(`🛠️ 合成完成：${recipe.name}`, '#22c55e', 2.0);
+        this.sound.play('craft');
         this.unlockAchievement('first_craft');
         return true;
     }
