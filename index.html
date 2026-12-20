@@ -105,6 +105,7 @@ html, body {
 <div class="author-watermark">作者: 郭人華</div>
 
 <script>
+// 2.5D ?急??? - ?格??函??瑁???(?舀 file:/// ???湔暺??)
 (() => {
 'use strict';
 // --- File: js\config.js ---
@@ -1086,6 +1087,7 @@ function getCraftingCategory(recipe) {
     return '其他';
 }
 
+
 // --- File: js\world\IsoEngine.js ---
 /**
  * js/world/IsoEngine.js
@@ -1226,6 +1228,7 @@ class IsoEngine {
     }
 }
 
+
 // --- File: js\world\VoxelRenderer.js ---
 
 
@@ -1253,6 +1256,7 @@ class VoxelRenderer{
  }
  setVisible(on){if(this.canvas)this.canvas.style.display=on&&this.available?'block':'none';}
 }
+
 // --- File: js\world\Container.js ---
 /**
  * js/world/Container.js
@@ -1579,6 +1583,7 @@ class Container {
         ctx.restore();
     }
 }
+
 
 // --- File: js\world\CityMap.js ---
 /**
@@ -4789,6 +4794,7 @@ class CityMap {
     }
 }
 
+
 // --- File: js\entities\Entity.js ---
 /**
  * js/entities/Entity.js
@@ -4830,6 +4836,7 @@ class Entity {
         return Math.atan2(target.y - this.y, target.x - this.x);
     }
 }
+
 
 // --- File: js\entities\Bullet.js ---
 /**
@@ -4913,6 +4920,7 @@ class Bullet extends Entity {
         ctx.restore();
     }
 }
+
 
 // --- File: js\entities\Barricade.js ---
 /**
@@ -5151,6 +5159,7 @@ class Barricade extends Entity {
         ctx.restore();
     }
 }
+
 
 // --- File: js\entities\Player.js ---
 /**
@@ -6080,6 +6089,7 @@ class Player extends Entity {
     }
 }
 
+
 // --- File: js\entities\Zombie.js ---
 /**
  * js/entities/Zombie.js
@@ -6368,6 +6378,7 @@ class Zombie extends Entity {
     }
 }
 
+
 // --- File: js\entities\ZombieManager.js ---
 /**
  * js/entities/ZombieManager.js
@@ -6640,6 +6651,7 @@ class ZombieManager {
         };
     }
 }
+
 
 // --- File: js\systems\InventorySystem.js ---
 /**
@@ -6984,6 +6996,7 @@ class InventorySystem {
     }
 }
 
+
 // --- File: js\systems\ParticleSystem.js ---
 /**
  * js/systems/ParticleSystem.js
@@ -7166,6 +7179,7 @@ class ParticleSystem {
     }
 }
 
+
 // --- File: js\systems\TimeSystem.js ---
 /**
  * js/systems/TimeSystem.js
@@ -7347,6 +7361,7 @@ class TimeSystem {
     }
 }
 
+
 // --- File: js\ui\Notification.js ---
 /**
  * js/ui/Notification.js
@@ -7434,6 +7449,7 @@ class NotificationSystem {
     }
 }
 
+
 // --- File: js\ui\HUD.js ---
 /**
  * js/ui/HUD.js
@@ -7473,6 +7489,7 @@ class HUD {
             }
             if (game.mapOpen) this.renderWorldMap(ctx, game, W, H);
             if (game.drivingVehicle) this.renderDrivingHUD(ctx, game, W, H);
+            if (game.pauseOpen) this.renderPauseScreen(ctx, W, H, game);
         } else if (game.state === 'world-loading') {
             this.renderWorldLoading(ctx, W, H, game);
         } else if (game.state === 'death') {
@@ -8657,11 +8674,51 @@ class HUD {
             ];
         }
         return [
-            { id:'lives', label:`生存規則：${game.survivalLives === 'one' ? '一命模式' : '多命模式（無限復活）'}　點擊切換`, rect:{x,y:top,w,h} },
-            { id:'new', label:'建立新世界', rect:{x,y:top+h+gap,w,h} },
-            { id:'continue', label:game.hasSavedWorld ? '繼續上次世界' : '目前沒有世界存檔', rect:{x,y:top+(h+gap)*2,w,h,disabled:!game.hasSavedWorld} },
-            { id:'settings', label:'按鍵設定', rect:{x,y:top+(h+gap)*3,w,h} }
+            { id:'mode', label:`遊戲模式：${game.startMode === 'developer' ? '開發者模式' : '生存模式'}　點擊切換`, rect:{x,y:top,w,h} },
+            { id:'lives', label:`生存規則：${game.survivalLives === 'one' ? '一命模式' : '多命模式（無限復活）'}　點擊切換`, rect:{x,y:top+h+gap,w,h} },
+            { id:'new', label:'建立新世界', rect:{x,y:top+(h+gap)*2,w,h} },
+            { id:'continue', label:game.hasSavedWorld ? '繼續上次世界' : '目前沒有世界存檔', rect:{x,y:top+(h+gap)*3,w,h,disabled:!game.hasSavedWorld} },
+            { id:'settings', label:'按鍵設定', rect:{x,y:top+(h+gap)*4,w,h} }
         ];
+    }
+
+    static getPauseButtons(W, H, game) {
+        const w = Math.min(360, W - 48), h = 42, x = (W - w) / 2;
+        if (game.pausePage === 'settings') {
+            const top = H / 2 - 186;
+            return [
+                ...[['up','前進'],['down','後退'],['left','左移'],['right','右移'],['interact','互動／背包'],['map','地圖'],['dodge','翻滾'],['reload','裝彈']]
+                    .map(([key,label],i)=>({ id:`bind:${key}`, label:`${label}　[${game.input.bindings[key] === ' ' ? '空白鍵' : game.input.bindings[key].toUpperCase()}]`, rect:{x,y:top+i*43,w,h:36} })),
+                { id:'back', label:'返回暫停選單', rect:{x,y:H / 2 + 173,w,h} }
+            ];
+        }
+        const top = H / 2 - 35;
+        return [
+            { id:'resume', label:'繼續遊戲', rect:{x,y:top,w,h} },
+            { id:'save-exit', label:'儲存並退出到主選單', rect:{x,y:top+h+10,w,h} },
+            { id:'settings', label:'修改鍵位', rect:{x,y:top+(h+10)*2,w,h} }
+        ];
+    }
+
+    static renderPauseScreen(ctx, W, H, game) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.84)'; ctx.fillRect(0, 0, W, H);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#f8fafc'; ctx.font = '900 32px sans-serif';
+        ctx.fillText(game.pausePage === 'settings' ? '按鍵設定' : '遊戲暫停', W / 2, H / 2 - (game.pausePage === 'settings' ? 215 : 94));
+        if (game.pausePage === 'main') {
+            ctx.fillStyle = '#94a3b8'; ctx.font = '14px sans-serif';
+            ctx.fillText('按 ESC 可繼續遊戲；遊戲時間已暫停。', W / 2, H / 2 - 65);
+        }
+        for (const button of this.getPauseButtons(W, H, game)) {
+            const {x,y,w,h} = button.rect;
+            const hovering = game.input.mousePos.x >= x && game.input.mousePos.x <= x+w && game.input.mousePos.y >= y && game.input.mousePos.y <= y+h;
+            ctx.fillStyle = hovering ? '#1d4ed8' : '#172554';
+            ctx.strokeStyle = hovering ? '#93c5fd' : '#38bdf8'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.roundRect(x,y,w,h,7); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 14px sans-serif'; ctx.fillText(button.label,x+w/2,y+h/2+5,w-18);
+        }
+        if (game.rebindingAction) { ctx.fillStyle='#fde68a'; ctx.font='bold 14px sans-serif'; ctx.fillText('請按下新的按鍵；按 ESC 取消。',W/2,H-24); }
+        ctx.restore();
     }
 
     static renderStartScreen(ctx, W, H, game) {
@@ -9044,6 +9101,7 @@ class HUD {
     }
 }
 
+
 // --- File: js\core\InputHandler.js ---
 /**
  * js/core/InputHandler.js
@@ -9263,6 +9321,7 @@ class InputHandler {
     }
 }
 
+
 // --- File: js\core\GameLoop.js ---
 /**
  * js/core/GameLoop.js
@@ -9308,6 +9367,7 @@ class GameLoop {
         this.animationFrameId = requestAnimationFrame(this.loop);
     }
 }
+
 
 // --- File: js\core\Game.js ---
 /**
@@ -9393,6 +9453,8 @@ class Game {
         this.state = 'start';
         this.startMode = 'survival';
         this.menuPage = 'main';
+        this.pauseOpen = false;
+        this.pausePage = 'main';
         this.survivalLives = 'multiple';
         this.livesRemaining = -1;
         this.respawnX = STARTER_APARTMENT.bed.x;
@@ -9523,7 +9585,7 @@ class Game {
             const map = this.cityMap;
             const structures = this.barricades.map((item, index) => ({ ...plain(Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'connections'))), connections: (item.connections || []).map(target => this.barricades.indexOf(target)).filter(i => i >= 0), index }));
             const snapshot = {
-                version: 1, savedAt: Date.now(), mode: this.survivalLives, livesRemaining: this.livesRemaining,
+                version: 1, savedAt: Date.now(), mode: this.survivalLives, gameMode: this.developerMode ? 'developer' : 'survival', livesRemaining: this.livesRemaining,
                 respawnX: this.respawnX, respawnY: this.respawnY, respawnFloor: this.respawnFloor || 0,
                 gameTime: this.gameTime, score: this.score, kills: this.kills, player: plain(Object.fromEntries(Object.entries(this.player).filter(([key]) => key !== 'searchingContainer'))),
                 inventory: { hotbar: plain(this.inventory.hotbar), items: plain(this.inventory.items), discoveredItems: [...this.inventory.discoveredItems], researchedRecipes: [...this.inventory.researchedRecipes], researchedMaterials: [...this.inventory.researchedMaterials] },
@@ -9556,7 +9618,7 @@ class Game {
             data.structures.forEach((raw, i) => { this.barricades[i].connections = (raw.connections || []).map(index => this.barricades[index]).filter(Boolean); });
             this.zombieManager.zombies = data.zombies.map(raw => { const config = ZOMBIE_TYPES[raw.type?.toUpperCase()] || ZOMBIE_TYPES.WALKER; const z = new Zombie(raw.x, raw.y, config); Object.assign(z, raw, { config }); return z; });
             Object.assign(this.zombieManager, data.horde); this.achievements = data.achievements || {}; this.gameTime = data.gameTime; this.score = data.score; this.kills = data.kills;
-            this.survivalLives = data.mode; this.livesRemaining = data.livesRemaining; this.respawnX = data.respawnX ?? STARTER_APARTMENT.bed.x; this.respawnY = data.respawnY ?? STARTER_APARTMENT.bed.y; this.respawnFloor = data.respawnFloor || 0; this.state = 'playing'; this.centerCameraOnPlayer(); this.notifications.add('💾 世界存檔已載入。', '#86efac', 2.5); return true;
+            this.survivalLives = data.mode; this.livesRemaining = data.livesRemaining; this.developerMode = data.gameMode === 'developer'; this.startMode = this.developerMode ? 'developer' : 'survival'; this.respawnX = data.respawnX ?? STARTER_APARTMENT.bed.x; this.respawnY = data.respawnY ?? STARTER_APARTMENT.bed.y; this.respawnFloor = data.respawnFloor || 0; this.state = 'playing'; this.centerCameraOnPlayer(); this.notifications.add('💾 世界存檔已載入。', '#86efac', 2.5); return true;
         } catch (error) { console.warn('讀取世界存檔失敗：', error); return false; }
     }
 
@@ -10651,8 +10713,9 @@ class Game {
                     const { x, y, w, h } = button.rect, p = this.input.mouseDownPos;
                     return p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
                 })?.id;
-                if (action === 'lives') this.survivalLives = this.survivalLives === 'one' ? 'multiple' : 'one';
-                else if (action === 'new') { this.startMode = 'survival'; this.beginWorldCreation(); }
+                if (action === 'mode') this.startMode = this.startMode === 'developer' ? 'survival' : 'developer';
+                else if (action === 'lives') this.survivalLives = this.survivalLives === 'one' ? 'multiple' : 'one';
+                else if (action === 'new') this.beginWorldCreation();
                 else if (action === 'continue' && this.hasSavedWorld) { if (!this.loadWorld()) this.notifications.add('世界存檔讀取失敗。', '#f87171', 2); }
                 else if (action === 'settings') this.menuPage = 'settings';
                 else if (action === 'back') this.menuPage = 'main';
@@ -10666,6 +10729,47 @@ class Game {
             if (this.input.isRestartTriggered()) {
                 this.startNewGame();
             }
+            this.input.endFrame();
+            return;
+        }
+
+        if (this.pauseOpen) {
+            if (this.rebindingAction) {
+                const key = [...this.input.justPressed].find(value => !['escape', 'f2'].includes(value));
+                if (key !== undefined) {
+                    this.input.bindings[this.rebindingAction] = key;
+                    try { localStorage.setItem('wasteland-keybindings', JSON.stringify(this.input.bindings)); } catch {}
+                    this.notifications.add(`按鍵已設定：${key === ' ' ? '空白鍵' : key.toUpperCase()}`, '#86efac', 2);
+                    this.rebindingAction = null;
+                } else if (this.input.isCancelTriggered()) this.rebindingAction = null;
+            } else if (this.input.isCancelTriggered()) {
+                this.pauseOpen = false;
+                this.pausePage = 'main';
+            } else if (this.input.isAttackTriggered()) {
+                const action = HUD.getPauseButtons(this.canvas.width, this.canvas.height, this).find(button => {
+                    const { x, y, w, h } = button.rect, p = this.input.mouseDownPos;
+                    return p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
+                })?.id;
+                if (action === 'resume') { this.pauseOpen = false; this.pausePage = 'main'; }
+                else if (action === 'save-exit') {
+                    const saved = this.saveWorld();
+                    this.pauseOpen = false;
+                    this.pausePage = 'main';
+                    this.state = 'start';
+                    this.menuPage = 'main';
+                    this.centerStartCamera();
+                    this.notifications.add(saved ? '💾 世界已儲存，可從主選單繼續。' : '⚠️ 存檔失敗，仍已返回主選單。', saved ? '#86efac' : '#f87171', 3);
+                } else if (action === 'settings') this.pausePage = 'settings';
+                else if (action === 'back') this.pausePage = 'main';
+                else if (action?.startsWith('bind:')) this.rebindingAction = action.slice(5);
+            }
+            this.input.endFrame();
+            return;
+        }
+        if (this.input.isCancelTriggered()) {
+            this.pauseOpen = true;
+            this.pausePage = 'main';
+            this.rebindingAction = null;
             this.input.endFrame();
             return;
         }
@@ -11578,6 +11682,7 @@ class Game {
 }
 
 
+
 // --- File: js\main.js ---
 /**
  * js/main.js
@@ -11667,6 +11772,7 @@ function beginLoading() {
 
 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', beginLoading, { once: true });
 else beginLoading();
+
 
 })();
 
