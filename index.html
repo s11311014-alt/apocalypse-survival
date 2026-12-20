@@ -3971,8 +3971,8 @@ class CityMap {
         let dryWeedIndex = 0;
         for (let x = 5; x < this.cols - 5; x++) {
             for (let y = 5; y < this.rows - 5; y++) {
-                if (this.grid[x][y] !== TILE_TYPES.GRASSLAND || Math.random() > 0.014) continue;
-                if (dryWeedSpots.some(point => Math.hypot(point.x - x, point.y - y) < 3.6)) continue;
+                if (this.grid[x][y] !== TILE_TYPES.GRASSLAND || Math.random() > 0.024) continue;
+                if (dryWeedSpots.some(point => Math.hypot(point.x - x, point.y - y) < 2.8)) continue;
                 if (this.containers.some(container => Math.hypot(container.x - x, container.y - y) < 2.0)) continue;
                 dryWeedSpots.push({ x, y });
                 this.scenery.push({ type: 'grass_tuft', x, y, isoDepth: IsoEngine.getDepth(x, y, 0.25) });
@@ -3985,7 +3985,7 @@ class CityMap {
 
         // 草原與林地空地增加可採集的小石子，右鍵可撿起並放入背包。
         let smallStoneIndex = 0, stoneAttempts = 0;
-        while (smallStoneIndex < 150 && stoneAttempts++ < 12000) {
+        while (smallStoneIndex < 300 && stoneAttempts++ < 24000) {
             const x = 140 + Math.floor(Math.random() * Math.max(1, Math.min(280, this.cols - 142)));
             const y = 325 + Math.floor(Math.random() * Math.max(1, Math.min(210, this.rows - 327)));
             const tile = this.grid[x]?.[y];
@@ -4001,7 +4001,7 @@ class CityMap {
 
         // 草原空地點綴更多雜草叢，與可採集的乾枯雜草相互分布。
         for (let x = 1; x < this.cols - 1; x += 3) for (let y = 300; y < Math.min(550, this.rows - 1); y += 3) {
-            if (this.grid[x]?.[y] !== TILE_TYPES.GRASSLAND || Math.random() > 0.12) continue;
+            if (this.grid[x]?.[y] !== TILE_TYPES.GRASSLAND || Math.random() > 0.2) continue;
             if (this.scenery.some(prop => prop.type === 'grass_tuft' && Math.hypot(prop.x - x, prop.y - y) < 2.2)) continue;
             this.scenery.push({ type: 'grass_tuft', x, y, isoDepth: IsoEngine.getDepth(x, y, 0.25) });
         }
@@ -7342,29 +7342,29 @@ class TimeSystem {
     }
 
     /**
-     * 計算環境黑暗遮罩 Alpha 數值 (0.0 = 全白晝, 0.86 = 漆黑深夜)
+     * 計算環境黑暗遮罩 Alpha 數值 (0.0 = 全白晝, 接近 1.0 = 漆黑深夜)
      */
     getDarknessAlpha() {
         const h = this.currentHour;
-        const maxDark = 0.97;
+        const maxDark = 0.995;
 
         // 06:00 ~ 17:30：白天，全無暗黑遮罩
         if (h >= 6.0 && h < 17.5) {
             return 0.0;
         }
 
-        // 17:30 ~ 20:30：黃昏轉入黑夜 (平滑漸暗 0.0 -> 0.86)
+        // 17:30 ~ 20:30：黃昏轉入黑夜 (平滑漸暗 0.0 -> 0.995)
         if (h >= 17.5 && h < 20.5) {
             const t = (h - 17.5) / 3.0;
             return maxDark * t;
         }
 
-        // 20:30 ~ 04:30：深夜，維持最深黑暗度
+        // 20:30 ~ 04:30：深夜，維持近乎全黑的環境
         if (h >= 20.5 || h < 4.5) {
             return maxDark;
         }
 
-        // 04:30 ~ 06:00：黎明轉入白天 (平滑漸亮 0.86 -> 0.0)
+        // 04:30 ~ 06:00：黎明轉入白天 (平滑漸亮 0.995 -> 0.0)
         if (h >= 4.5 && h < 6.0) {
             const t = (h - 4.5) / 1.5;
             return maxDark * (1.0 - t);
@@ -11682,7 +11682,9 @@ class Game {
 
         const { x: psx, y: psy } = IsoEngine.worldToScreen(this.player.x, this.player.y, this.player.z, this.camera);
         const heldLight = this.inventory.hotbar[this.input.selectedHotbarIndex]?.itemDef?.toolType;
-        const handheldRadius = heldLight === 'torch' ? 6 : 2.5;
+        // Without a light source, only a close 1-tile bubble remains visible at night.
+        // Torches and lanterns now stand out sharply against the near-black surroundings.
+        const handheldRadius = heldLight === 'torch' ? 6 : 1.15;
 
         // Night visibility is a 5x5-tile area; a torch extends it to six tiles.
         const rx = handheldRadius * ISO_CONFIG.TILE_WIDTH / 2;
