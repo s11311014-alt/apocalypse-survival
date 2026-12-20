@@ -124,14 +124,14 @@ const SURVIVAL_CONFIG = Object.freeze({
     MAX_HEALTH: 100,
     MAX_HUNGER: 100,
     MAX_THIRST: 100,
-    MAX_STAMINA: 100,
+    MAX_STAMINA: 160,
     MAX_BODY_TEMPERATURE: 100,
     
     // 消耗速度（每秒）- 適應 24 分鐘日夜長週期
     HUNGER_DRAIN_PER_SEC: 0.10,
     THIRST_DRAIN_PER_SEC: 0.16,
     THIRST_SPRINT_MULTIPLIER: 1.8,
-    STAMINA_SPRINT_DRAIN_PER_SEC: 10,
+    STAMINA_SPRINT_DRAIN_PER_SEC: 8,
     STAMINA_RECOVER_PER_SEC: 24,
     STAMINA_DODGE_COST: 30,
 
@@ -484,7 +484,7 @@ const ITEMS = Object.freeze({
         icon: '🪨',
         category: 'material',
         maxStack: 30,
-        desc: '從荒野岩石採集的石塊，可用於基礎建設。'
+        desc: '從地面或荒野岩石拾取；可用於基礎建設，也能長按右鍵蓄力後投擲。'
     },
     axe: {
         id: 'axe', name: '伐木斧', icon: '🪓', category: 'tool', toolType: 'axe',
@@ -3971,15 +3971,39 @@ class CityMap {
         let dryWeedIndex = 0;
         for (let x = 5; x < this.cols - 5; x++) {
             for (let y = 5; y < this.rows - 5; y++) {
-                if (this.grid[x][y] !== TILE_TYPES.GRASSLAND || Math.random() > 0.008) continue;
-                if (dryWeedSpots.some(point => Math.hypot(point.x - x, point.y - y) < 4.5)) continue;
+                if (this.grid[x][y] !== TILE_TYPES.GRASSLAND || Math.random() > 0.014) continue;
+                if (dryWeedSpots.some(point => Math.hypot(point.x - x, point.y - y) < 3.6)) continue;
                 if (this.containers.some(container => Math.hypot(container.x - x, container.y - y) < 2.0)) continue;
                 dryWeedSpots.push({ x, y });
+                this.scenery.push({ type: 'grass_tuft', x, y, isoDepth: IsoEngine.getDepth(x, y, 0.25) });
                 this.containers.push(new Container({
                     id: `dry_weeds_${dryWeedIndex++}`, x, y, type: 'dry_weeds', name: '乾枯雜草', searchTime: 0.8,
                     lootPool: [{ itemId: 'dry_weeds', minCount: 1, maxCount: 3, chance: 1.0 }]
                 }));
             }
+        }
+
+        // 草原與林地空地增加可採集的小石子，右鍵可撿起並放入背包。
+        let smallStoneIndex = 0, stoneAttempts = 0;
+        while (smallStoneIndex < 150 && stoneAttempts++ < 12000) {
+            const x = 140 + Math.floor(Math.random() * Math.max(1, Math.min(280, this.cols - 142)));
+            const y = 325 + Math.floor(Math.random() * Math.max(1, Math.min(210, this.rows - 327)));
+            const tile = this.grid[x]?.[y];
+            if (![TILE_TYPES.GRASSLAND, TILE_TYPES.WASTELAND, TILE_TYPES.FOREST_FLOOR].includes(tile) || this.isBlockedTile(tile)) continue;
+            if (this.buildings.some(building => x >= building.x1 && x <= building.x2 && y >= building.y1 && y <= building.y2)) continue;
+            if (this.containers.some(container => Math.hypot(container.x - x, container.y - y) < 1.8)) continue;
+            const id = `loose_stone_${smallStoneIndex++}`;
+            this.containers.push(new Container({
+                id, x, y, type: 'ground_loot', name: '地上的小石子', searchTime: 0.2,
+                lootPool: [{ itemId: 'stone', minCount: 1, maxCount: 2, chance: 1 }]
+            }));
+        }
+
+        // 草原空地點綴更多雜草叢，與可採集的乾枯雜草相互分布。
+        for (let x = 1; x < this.cols - 1; x += 3) for (let y = 300; y < Math.min(550, this.rows - 1); y += 3) {
+            if (this.grid[x]?.[y] !== TILE_TYPES.GRASSLAND || Math.random() > 0.12) continue;
+            if (this.scenery.some(prop => prop.type === 'grass_tuft' && Math.hypot(prop.x - x, prop.y - y) < 2.2)) continue;
+            this.scenery.push({ type: 'grass_tuft', x, y, isoDepth: IsoEngine.getDepth(x, y, 0.25) });
         }
 
         const roomShelves = [
@@ -5249,6 +5273,7 @@ class Player extends Entity {
      */
     update(dt, input, cityMap, inventory, bullets, barricades, particles, game = null, interactionDt = dt) {
         let statusMsg = null;
+        this.isInvulnerable = !!game?.developerMode;
 
         // 1. 生命與飢渴扣除邏輯
         this.hunger = Math.max(0, this.hunger - SURVIVAL_CONFIG.HUNGER_DRAIN_PER_SEC * dt);
@@ -5259,10 +5284,10 @@ class Player extends Entity {
             SURVIVAL_CONFIG.THIRST_DRAIN_PER_SEC) * (inDesert ? (inSandstorm ? 2.0 : 1.55) : 1);
         this.thirst = Math.max(0, this.thirst - thirstRate * dt);
 
-        if (this.hunger <= 0) {
+        if (!this.isInvulnerable && this.hunger <= 0) {
             this.health = Math.max(0, this.health - SURVIVAL_CONFIG.STARVATION_DAMAGE_PER_SEC * dt);
         }
-        if (this.thirst <= 0) {
+        if (!this.isInvulnerable && this.thirst <= 0) {
             this.health = Math.max(0, this.health - SURVIVAL_CONFIG.DEHYDRATION_DAMAGE_PER_SEC * dt);
         }
 
@@ -5362,8 +5387,8 @@ class Player extends Entity {
         if (inCold) this.bodyTemperature = Math.max(0, this.bodyTemperature - 1.45 * dt);
         else if (inHotDesert) this.bodyTemperature = Math.min(SURVIVAL_CONFIG.MAX_BODY_TEMPERATURE, this.bodyTemperature + 0.82 * dt);
         else this.bodyTemperature += Math.sign(70 - this.bodyTemperature) * Math.min(Math.abs(70 - this.bodyTemperature), 0.9 * dt);
-        if (this.bodyTemperature <= 0) this.health = Math.max(0, this.health - 2.2 * dt);
-        if (this.bodyTemperature >= SURVIVAL_CONFIG.MAX_BODY_TEMPERATURE) this.health = Math.max(0, this.health - 1.6 * dt);
+        if (!this.isInvulnerable && this.bodyTemperature <= 0) this.health = Math.max(0, this.health - 2.2 * dt);
+        if (!this.isInvulnerable && this.bodyTemperature >= SURVIVAL_CONFIG.MAX_BODY_TEMPERATURE) this.health = Math.max(0, this.health - 1.6 * dt);
         this.environmentWarningCooldown = Math.max(0, this.environmentWarningCooldown - dt);
         if (this.environmentWarningCooldown <= 0 && this.bodyTemperature < 25) {
             statusMsg = '🥶 你正在失溫！離開雪地並盡快取暖。';
@@ -5394,7 +5419,8 @@ class Player extends Entity {
         const groundLootTarget = game?.aimTarget?.kind === 'ground_loot' ? game.aimTarget.object : null;
         if (groundLootTarget && input.isRightClickTriggered()) statusMsg = this.pickupGroundLoot(groundLootTarget, inventory, game);
         const chargeTool = activeSlot?.itemDef?.toolType;
-        const chargingWeapon = chargeTool === 'spear' || chargeTool === 'bow';
+        const chargeWeaponId = chargeTool === 'spear' || chargeTool === 'bow' ? chargeTool : (activeSlot?.id === 'stone' ? 'stone' : null);
+        const chargingWeapon = !!chargeWeaponId;
         const canChargeWeapon = !game?.lootingContainer && !game?.inventoryOpen && !groundLootTarget;
         const targetCanBreak = !game?.drivingVehicle && game?.aimTarget && (['harvestable', 'tree', 'rock', 'salvage', 'functional_block', 'workbench', 'campfire'].includes(game.aimTarget.kind) ||
             (game.aimTarget.kind === 'container' && game.aimTarget.object.type === 'storage_box'));
@@ -5430,17 +5456,17 @@ class Player extends Entity {
 
         if (chargingWeapon) {
             if (input.isRightMouseDown && canChargeWeapon) {
-                if (this.chargedWeaponType !== chargeTool) this.weaponChargeProgress = 0;
-                this.chargedWeaponType = chargeTool;
+                if (this.chargedWeaponType !== chargeWeaponId) this.weaponChargeProgress = 0;
+                this.chargedWeaponType = chargeWeaponId;
                 this.weaponChargeProgress = Math.min(2.4, this.weaponChargeProgress + interactionDt);
             }
-            if (input.isRightClickReleased() && canChargeWeapon && this.chargedWeaponType === chargeTool && this.weaponChargeProgress > 0) {
-                const itemId = chargeTool === 'spear' ? 'spear' : 'arrow';
+            if (input.isRightClickReleased() && canChargeWeapon && this.chargedWeaponType === chargeWeaponId && this.weaponChargeProgress > 0) {
+                const itemId = chargeWeaponId === 'spear' ? 'spear' : chargeWeaponId === 'bow' ? 'arrow' : 'stone';
                 if (inventory.getItemCount(itemId) > 0 && inventory.removeItem(itemId, 1, input.selectedHotbarIndex)) {
                     const charge = Math.min(1, this.weaponChargeProgress / 2.4);
-                    const range = chargeTool === 'spear' ? 8 + charge * 20 : 12 + charge * 30;
-                    const damage = chargeTool === 'spear' ? 12 + charge * 38 : 10 + charge * 42;
-                    const speed = chargeTool === 'spear' ? 10 + charge * 9 : 18 + charge * 12;
+                    const range = chargeWeaponId === 'spear' ? 8 + charge * 20 : chargeWeaponId === 'bow' ? 12 + charge * 30 : 5 + charge * 17;
+                    const damage = chargeWeaponId === 'spear' ? 24 + charge * 46 : chargeWeaponId === 'bow' ? 20 + charge * 48 : 8 + charge * 34;
+                    const speed = chargeWeaponId === 'spear' ? 10 + charge * 9 : chargeWeaponId === 'bow' ? 18 + charge * 12 : 7 + charge * 13;
                     const floorBuilding = cityMap.getBuildingAt(this.x, this.y);
                     const target = game?.aimWorld;
                     const aimDx = Number.isFinite(target?.wx) ? target.wx - this.x : Math.cos(this.aimAngle);
@@ -5450,9 +5476,9 @@ class Player extends Entity {
                     const targetX = this.x + aimDx / aimDistance * shotDistance;
                     const targetY = this.y + aimDy / aimDistance * shotDistance;
                     const shotAngle = Math.atan2(targetY - this.y, targetX - this.x);
-                    bullets.push(new Bullet({ x: this.x, y: this.y, z: this.z + 0.5, angle: shotAngle, speed, damage, range: shotDistance, projectileType: chargeTool, floorLevel: this.floorLevel || 0, buildingId: floorBuilding?.id || null, targetX, targetY, targetZ: this.z }));
-                    statusMsg = `${chargeTool === 'spear' ? '長矛' : '箭矢'}已投出（蓄力 ${Math.round(charge * 100)}%）。`;
-                } else statusMsg = chargeTool === 'spear' ? '沒有可投擲的長矛。' : '需要箭矢才能射擊。';
+                    bullets.push(new Bullet({ x: this.x, y: this.y, z: this.z + 0.5, angle: shotAngle, speed, damage, range: shotDistance, projectileType: chargeWeaponId, floorLevel: this.floorLevel || 0, buildingId: floorBuilding?.id || null, targetX, targetY, targetZ: this.z }));
+                    statusMsg = `${chargeWeaponId === 'spear' ? '長矛' : chargeWeaponId === 'bow' ? '箭矢' : '小石子'}已投出（蓄力 ${Math.round(charge * 100)}%，傷害 ${damage}）。`;
+                } else statusMsg = chargeWeaponId === 'spear' ? '沒有可投擲的長矛。' : chargeWeaponId === 'bow' ? '需要箭矢才能射擊。' : '沒有可投擲的小石子。';
                 this.weaponChargeProgress = 0;
                 this.chargedWeaponType = null;
             }
@@ -5928,7 +5954,7 @@ class Player extends Entity {
     handleToolAttack(activeSlot, game = null) {
         if (this.cooldownTimer > 0) return;
         const tool = activeSlot.itemDef?.toolType || 'tool';
-        const damage = { axe: 17, pickaxe: 20, wrench: 15, welding_torch: 22, hoe: 11, spear: 18, bow: 10, saw: 13, torch: 8 }[tool] || 8;
+        const damage = { axe: 30, pickaxe: 36, wrench: 28, welding_torch: 40, hoe: 20, spear: 32, bow: 18, saw: 25, torch: 16 }[tool] || 16;
         this.cooldownTimer = 0.62;
         this.isSwingingMelee = true; this.swingProgress = 0;
         this.meleeDef = { name: activeSlot.itemDef?.name || '工具', type: 'melee', damage, range: 1.45, knockback: 0.75 };
@@ -6050,7 +6076,7 @@ class Player extends Entity {
     }
 
     takeDamage(dmg) {
-        if (this.isDodging) return;
+        if (this.isDodging || this.isInvulnerable) return;
         this.health = Math.max(0, this.health - dmg);
     }
 
@@ -7619,7 +7645,7 @@ class HUD {
             label = `使用 ${slot?.itemDef?.name || '物品'}`;
         } else if (player.weaponChargeProgress > 0) {
             progress = player.weaponChargeProgress / 2.4;
-            label = player.chargedWeaponType === 'bow' ? '弓箭蓄力' : '長矛蓄力';
+            label = player.chargedWeaponType === 'bow' ? '弓箭蓄力' : player.chargedWeaponType === 'stone' ? '小石子蓄力' : '長矛蓄力';
         } else {
             return;
         }
@@ -8203,7 +8229,12 @@ class HUD {
             const efficiency = def.toolType === 'hoe' ? def.farmSpeed : def.harvestSpeed;
             if (efficiency) lines.push(`工具用途：${toolName}　效率：${efficiency}×`);
             else lines.push(`工具用途：${toolName}`);
+            const toolDamage = { axe: 30, pickaxe: 36, wrench: 28, welding_torch: 40, hoe: 20, spear: 32, bow: 18, saw: 25, torch: 16 }[def.toolType];
+            if (toolDamage) lines.push(`近戰傷害：${toolDamage}`);
+            if (def.toolType === 'spear') lines.push('蓄力投擲傷害：24–70');
+            if (def.toolType === 'bow') lines.push('蓄力箭矢傷害：20–68');
         }
+        if (item.id === 'stone') lines.push('投擲傷害：42（滿蓄力）');
         if (def?.amountPerBox) lines.push(`每盒彈藥：${def.amountPerBox} 發`);
         ctx.save(); ctx.font = '12px sans-serif';
         const width = 250, height = 30 + lines.length * 17;
@@ -8275,7 +8306,7 @@ class HUD {
         drawBar('水分', player.thirst, 100, '#0284c7', startY + spacing * 2, '💧');
 
         // 體力耐力
-        drawBar('體力', player.stamina, 100, '#22c55e', startY + spacing * 3, '⚡');
+        drawBar('體力', player.stamina, SURVIVAL_CONFIG.MAX_STAMINA, '#22c55e', startY + spacing * 3, '⚡');
         const tempColor = player.bodyTemperature < 25 || player.bodyTemperature > 90 ? '#38bdf8' : '#fb923c';
         drawBar('體溫', player.bodyTemperature, 100, tempColor, startY + spacing * 4, '🌡️');
 
@@ -8666,19 +8697,30 @@ class HUD {
      */
     static getStartMenuButtons(W, H, game) {
         const cx = W / 2, w = Math.min(360, W - 48), h = 44, gap = 10;
-        const x = cx - w / 2, top = H / 2 - (game.menuPage === 'settings' ? 155 : 125);
+        const x = cx - w / 2, top = H / 2 - (game.menuPage === 'settings' ? 155 : game.menuPage === 'saves' ? 100 : 120);
         if (game.menuPage === 'settings') {
             return [
                 ...[['up','前進'],['down','後退'],['left','左移'],['right','右移'],['interact','互動／背包'],['map','地圖'],['dodge','翻滾'],['reload','裝彈']].map(([key,label],i)=>({ id:`bind:${key}`, label:`${label}　[${game.input.bindings[key] === ' ' ? '空白鍵' : game.input.bindings[key].toUpperCase()}]`, rect:{x,y:top+i*(h+6),w,h:38} })),
                 { id:'back', label:'返回主選單', rect:{x,y:H/2+194,w,h} }
             ];
         }
+        if (game.menuPage === 'saves') {
+            return [
+                ...[1, 2, 3].map((slot, index) => {
+                    const saved = game.saveSlots?.[slot - 1];
+                    const day = saved?.data?.time?.day || Math.floor((saved?.data?.gameTime || 0) / 1200) + 1;
+                    return { id:`slot:${slot}`, label:saved ? `存檔 ${slot}｜第 ${day} 天｜點擊載入` : `空存檔 ${slot}｜點擊建立新世界`, rect:{x,y:top+index*(h+12),w,h:48} };
+                }),
+                { id:'back', label:'返回主選單', rect:{x,y:H/2+118,w,h} }
+            ];
+        }
         return [
             { id:'mode', label:`遊戲模式：${game.startMode === 'developer' ? '開發者模式' : '生存模式'}　點擊切換`, rect:{x,y:top,w,h} },
             { id:'lives', label:`生存規則：${game.survivalLives === 'one' ? '一命模式' : '多命模式（無限復活）'}　點擊切換`, rect:{x,y:top+h+gap,w,h} },
             { id:'new', label:'建立新世界', rect:{x,y:top+(h+gap)*2,w,h} },
-            { id:'continue', label:game.hasSavedWorld ? '繼續上次世界' : '目前沒有世界存檔', rect:{x,y:top+(h+gap)*3,w,h,disabled:!game.hasSavedWorld} },
-            { id:'settings', label:'按鍵設定', rect:{x,y:top+(h+gap)*4,w,h} }
+            { id:'continue', label:game.hasSavedWorld ? `繼續存檔 ${game.currentSaveSlot}` : '目前沒有世界存檔', rect:{x,y:top+(h+gap)*3,w,h,disabled:!game.hasSavedWorld} },
+            { id:'saves', label:'管理多個存檔', rect:{x,y:top+(h+gap)*4,w,h} },
+            { id:'settings', label:'按鍵設定', rect:{x,y:top+(h+gap)*5,w,h} }
         ];
     }
 
@@ -8730,7 +8772,7 @@ class HUD {
         ctx.textAlign = 'center';
         ctx.fillText('☣️ 3D 末日荒廢城市生存 ☣️', cx, H / 2 - 190);
         ctx.fillStyle = '#94a3b8'; ctx.font = '14px sans-serif';
-        ctx.fillText('選擇生存規則，建立世界或繼續上次的旅程。', cx, H / 2 - 158);
+        ctx.fillText(game.menuPage === 'saves' ? '選擇要載入的世界，或挑選空存檔建立新世界。' : '選擇遊戲模式與存檔，開始或繼續你的旅程。', cx, H / 2 - 158);
         ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 13px sans-serif';
         ctx.fillText('固定 3D 視角　｜　WASD 移動　｜　E 互動／背包　｜　M 地圖', cx, H / 2 - 135);
         const buttons = this.getStartMenuButtons(W, H, game);
@@ -9465,8 +9507,9 @@ class Game {
         this.worldLoadingTimer = 0;
         this.rebindingAction = null;
         this.lastAutosaveAt = 0;
-        try { const saved = JSON.parse(localStorage.getItem('wasteland-world-slot-1') || 'null'); this.hasSavedWorld = !!saved?.version; }
-        catch { this.hasSavedWorld = false; }
+        this.currentSaveSlot = 1;
+        this.saveSlots = [];
+        this.refreshSaveSlots();
         window.addEventListener('pagehide', () => this.saveWorld());
         this.gameTime = 0;
         this.dayBannerTimer = 0;
@@ -9487,6 +9530,20 @@ class Game {
         const p = IsoEngine.worldToScreen(this.player.x, this.player.y, this.player.z, { x: 0, y: 0 });
         this.camera.x = p.x - this.canvas.width / 2;
         this.camera.y = p.y - this.canvas.height / 2;
+    }
+
+    refreshSaveSlots() {
+        this.saveSlots = [1, 2, 3].map(slot => {
+            try {
+                const data = JSON.parse(localStorage.getItem(`wasteland-world-slot-${slot}`) || 'null');
+                return data?.version ? { slot, data } : null;
+            } catch { return null; }
+        });
+        this.hasSavedWorld = this.saveSlots.some(Boolean);
+        if (!this.saveSlots[this.currentSaveSlot - 1]) {
+            this.currentSaveSlot = this.saveSlots.find(Boolean)?.slot || 1;
+        }
+        return this.saveSlots;
     }
 
     initCanvasSize() {
@@ -9592,18 +9649,20 @@ class Game {
                 time: plain(this.timeSystem), map: { grid: map.grid, buildings: map.buildings, walls: map.walls, containers: map.containers.map(c => ({ id: c.id, x: c.x, y: c.y, type: c.type, name: c.name, searchTime: c.searchTime, lootPool: c.lootPool, locked: c.locked, unlockTime: c.unlockTime, searchProgress: c.searchProgress, isLooted: c.isLooted, items: c.items?.map(entry => ({ itemId: entry.item?.id, count: entry.count })) ?? null })), scenery: map.scenery, growingCrops: map.growingCrops, exploredTiles: [...map.exploredTiles], stairwells: map.stairwells, floorWalls: map.floorWalls, closedDoorKeys: [...map.closedDoorKeys], snowPineTiles: [...map.snowPineTiles], sandstormActive: map.sandstormActive, sandstormTimeLeft: map.sandstormTimeLeft, sandstormCooldown: map.sandstormCooldown },
                 structures, zombies: this.zombieManager.zombies.map(z => plain(Object.fromEntries(Object.entries(z).filter(([key]) => key !== 'config')))), horde: { hordeWave: this.zombieManager.hordeWave, hordeTimer: this.zombieManager.hordeTimer, isHordeWarning: this.zombieManager.isHordeWarning, isHordeActive: this.zombieManager.isHordeActive, hordeDurationTimer: this.zombieManager.hordeDurationTimer, hasNightHordeTriggered: this.zombieManager.hasNightHordeTriggered }, achievements: this.achievements
             };
-            localStorage.setItem('wasteland-world-slot-1', JSON.stringify(snapshot));
-            this.hasSavedWorld = true;
+            localStorage.setItem(`wasteland-world-slot-${this.currentSaveSlot}`, JSON.stringify(snapshot));
+            this.refreshSaveSlots();
             return true;
         } catch (error) { console.warn('世界存檔失敗：', error); return false; }
     }
 
-    loadWorld() {
+    loadWorld(slot = this.currentSaveSlot) {
         try {
-            const data = JSON.parse(localStorage.getItem('wasteland-world-slot-1') || 'null');
+            this.currentSaveSlot = Math.max(1, Math.min(3, Number(slot) || 1));
+            const storageKey = `wasteland-world-slot-${this.currentSaveSlot}`;
+            const data = JSON.parse(localStorage.getItem(storageKey) || 'null');
             if (!data || data.version !== 1 || (data.mode === 'one' && data.livesRemaining <= 0) || data.player?.health <= 0) {
-                try { localStorage.removeItem('wasteland-world-slot-1'); } catch {}
-                this.hasSavedWorld = false;
+                try { localStorage.removeItem(storageKey); } catch {}
+                this.refreshSaveSlots();
                 return false;
             }
             this.cityMap.grid = data.map.grid; this.cityMap.buildings = data.map.buildings; this.cityMap.walls = data.map.walls;
@@ -10396,7 +10455,7 @@ class Game {
             fire.burnDamageTimer = 1;
             const playerOnFireFloor = (this.player.floorLevel || 0) === (fire.floorLevel || 0) &&
                 ((fire.floorLevel || 0) === 0 || this.cityMap.getBuildingAt(this.player.x, this.player.y)?.id === fire.buildingId);
-            if (playerOnFireFloor && Math.hypot(this.player.x - fire.x, this.player.y - fire.y) < 0.8) this.player.health = Math.max(0, this.player.health - 5);
+            if (!this.developerMode && playerOnFireFloor && Math.hypot(this.player.x - fire.x, this.player.y - fire.y) < 0.8) this.player.health = Math.max(0, this.player.health - 5);
             for (const zombie of this.zombieManager.zombies) {
                 const sameFloor = (zombie.floorLevel || 0) === (fire.floorLevel || 0) &&
                     ((fire.floorLevel || 0) === 0 || this.cityMap.getBuildingAt(zombie.x, zombie.y)?.id === this.cityMap.getBuildingAt(fire.x, fire.y)?.id);
@@ -10715,8 +10774,16 @@ class Game {
                 })?.id;
                 if (action === 'mode') this.startMode = this.startMode === 'developer' ? 'survival' : 'developer';
                 else if (action === 'lives') this.survivalLives = this.survivalLives === 'one' ? 'multiple' : 'one';
-                else if (action === 'new') this.beginWorldCreation();
-                else if (action === 'continue' && this.hasSavedWorld) { if (!this.loadWorld()) this.notifications.add('世界存檔讀取失敗。', '#f87171', 2); }
+                else if (action === 'new' || action === 'saves') this.menuPage = 'saves';
+                else if (action === 'continue' && this.hasSavedWorld) { if (!this.loadWorld(this.currentSaveSlot)) this.notifications.add('世界存檔讀取失敗。', '#f87171', 2); }
+                else if (action?.startsWith('slot:')) {
+                    const slot = Number(action.slice(5));
+                    const saved = this.saveSlots[slot - 1];
+                    this.currentSaveSlot = slot;
+                    if (saved) {
+                        if (!this.loadWorld(slot)) this.notifications.add('世界存檔讀取失敗。', '#f87171', 2);
+                    } else this.beginWorldCreation();
+                }
                 else if (action === 'settings') this.menuPage = 'settings';
                 else if (action === 'back') this.menuPage = 'main';
                 else if (action?.startsWith('bind:')) this.rebindingAction = action.slice(5);
@@ -10729,6 +10796,26 @@ class Game {
             if (this.input.isRestartTriggered()) {
                 this.startNewGame();
             }
+            this.input.endFrame();
+            return;
+        }
+
+        if (!this.pauseOpen && this.input.isCancelTriggered() &&
+            (this.lootingContainer || this.inventoryOpen || this.mapOpen || this.developerCatalogOpen || this.guideOpen || this.vehicleUI || this.engineUI || this.campfireUI || this.retortUI)) {
+            if (this.lootingContainer) this.closeLootUI();
+            else if (this.inventoryOpen) {
+                this.inventoryOpen = false;
+                this.inventoryDragSource = null;
+                this.inventorySelectedSlot = null;
+                this.craftingAtWorkbench = false;
+                this.activeWorkbenchType = null;
+            } else if (this.mapOpen) this.mapOpen = false;
+            else if (this.developerCatalogOpen) this.developerCatalogOpen = false;
+            else if (this.guideOpen) this.guideOpen = false;
+            else if (this.vehicleUI) this.closeVehicleUI();
+            else if (this.engineUI) this.closeEngineUI();
+            else if (this.campfireUI) this.closeCampfireUI();
+            else if (this.retortUI) this.closeRetortUI();
             this.input.endFrame();
             return;
         }
@@ -11252,8 +11339,8 @@ class Game {
             } else {
                 this.livesRemaining = 0;
                 this.state = 'gameover';
-                try { localStorage.removeItem('wasteland-world-slot-1'); } catch {}
-                this.hasSavedWorld = false;
+                try { localStorage.removeItem(`wasteland-world-slot-${this.currentSaveSlot}`); } catch {}
+                this.refreshSaveSlots();
                 this.notifications.add('☠️ 你已被喪屍擊倒淪陷...', '#ef4444', 4.0);
             }
             this.input.endFrame();
