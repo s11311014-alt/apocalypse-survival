@@ -1297,6 +1297,9 @@ class PixelArt {
         const type = prop.type;
         if (type === 'power_wire' || type === 'gas_pipe') return false;
         ctx.save();
+        // Keep placed machinery compact so its silhouette fits the tile while
+        // preserving the visible top and two side faces of its iso plinth.
+        ctx.translate(x, y); ctx.scale(0.78, 0.78); ctx.translate(-x, -y);
         ctx.fillStyle = 'rgba(0,0,0,.30)'; ctx.fillRect(x - 15, y + 6, 30, 5);
         if (type === 'campfire') {
             platform('#4f3928', '#382619', '#251a14');
@@ -4748,6 +4751,12 @@ class CityMap {
             } else if (prop.type === 'fox') {
                 ctx.fillStyle = '#f5d2a3'; ctx.beginPath(); ctx.moveTo(12,-12); ctx.lineTo(19,-9); ctx.lineTo(12,-7); ctx.closePath(); ctx.fill();
             }
+            if (Number.isFinite(prop.health) && Number.isFinite(prop.maxHealth) && prop.health < prop.maxHealth) {
+                const barW = prop.type === 'bear' ? 28 : 22;
+                ctx.fillStyle = '#17212b'; ctx.fillRect(-barW / 2, -29, barW, 4);
+                ctx.fillStyle = prop.health / prop.maxHealth > 0.4 ? '#65d278' : '#ef5959';
+                ctx.fillRect(-barW / 2, -29, barW * Math.max(0, prop.health / prop.maxHealth), 4);
+            }
             ctx.restore(); return;
         }
         if (prop.type === 'apartment_bed') {
@@ -4767,6 +4776,11 @@ class CityMap {
             ctx.beginPath(); ctx.arc(sx + 6, sy - 9, 5, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#b98f73'; ctx.beginPath(); ctx.ellipse(sx + 4, sy - 17, 2, 7, -0.2, 0, Math.PI * 2); ctx.ellipse(sx + 9, sy - 17, 2, 7, 0.2, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(sx + 8, sy - 10, 1, 0, Math.PI * 2); ctx.fill();
+            if (Number.isFinite(prop.health) && Number.isFinite(prop.maxHealth) && prop.health < prop.maxHealth) {
+                ctx.fillStyle = '#17212b'; ctx.fillRect(sx - 11, sy - 26, 22, 4);
+                ctx.fillStyle = prop.health / prop.maxHealth > 0.4 ? '#65d278' : '#ef5959';
+                ctx.fillRect(sx - 11, sy - 26, 22 * Math.max(0, prop.health / prop.maxHealth), 4);
+            }
         } else if (prop.type === 'tree') {
             ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
             ctx.beginPath(); ctx.ellipse(sx, sy, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
@@ -5427,6 +5441,8 @@ class Player extends Entity {
         this.chargedWeaponType = null;
         this.lastStairwellId = null;
         this.stepSoundTimer = 0;
+        this.attackAnimation = 0;
+        this.attackAnimationKind = null;
     }
 
     /**
@@ -5460,6 +5476,8 @@ class Player extends Entity {
         this.chargedWeaponType = null;
         this.lastStairwellId = null;
         this.stepSoundTimer = 0;
+        this.attackAnimation = 0;
+        this.attackAnimationKind = null;
     }
 
     /**
@@ -5603,16 +5621,17 @@ class Player extends Entity {
         if (this.cooldownTimer > 0) {
             this.cooldownTimer -= dt;
         }
+        if (this.attackAnimation > 0) this.attackAnimation = Math.max(0, this.attackAnimation - dt);
         if (this.isReloading) {
             this.reloadTimer -= dt;
             if (this.reloadTimer <= 0) {
-            this.finishReload(inventory);
+                this.finishReload(inventory, game);
             }
         }
 
         // 6. 換彈觸發 (R 鍵)
         if (input.isReloadTriggered() && !this.isReloading) {
-            this.startReload(inventory, input.selectedHotbarIndex);
+            statusMsg = this.startReload(inventory, input.selectedHotbarIndex) || statusMsg;
         }
 
         // 7. 快捷欄物資直接使用或播種 (當選擇種子、食物/藥品或工作台時)
@@ -6104,6 +6123,8 @@ class Player extends Entity {
             this.isSwingingMelee = true;
             this.swingProgress = 0;
             this.meleeDef = wDef;
+            this.attackAnimation = 0.34;
+            this.attackAnimationKind = 'swing';
             // ZombieManager consumes this attack event during the same update frame.
             this.meleeSwingTriggered = {
                 damage: wDef.damage,
@@ -6112,9 +6133,12 @@ class Player extends Entity {
                 knockback: wDef.knockback
             };
         } else if (wDef.type === 'ranged') {
+            activeSlot.loadedAmmo = Math.max(0, Number(activeSlot.loadedAmmo) || 0);
             if (activeSlot.loadedAmmo > 0) {
                 activeSlot.loadedAmmo--;
                 this.cooldownTimer = wDef.fireRate;
+                this.attackAnimation = 0.24;
+                this.attackAnimationKind = 'fire';
 
                 const baseAngle = this.aimAngle;
                 const pellets = wDef.pellets || 1;
@@ -6138,7 +6162,7 @@ class Player extends Entity {
                         damage: wDef.damage,
                         range: wDef.range,
                         floorLevel: this.floorLevel || 0,
-                        buildingId: cityMap.getBuildingAt(this.x, this.y)?.id || null,
+                        buildingId: game?.cityMap?.getBuildingAt(this.x, this.y)?.id || null,
                         z: this.z + 0.4,
                         ...(aimed ? { range: shotDistance, targetX, targetY, targetZ: this.z } : {})
                     }));
@@ -6149,8 +6173,10 @@ class Player extends Entity {
                     this.y + Math.sin(baseAngle) * 0.45,
                     baseAngle
                 );
+                game?.sound?.play('gun');
             } else {
-                this.startReload(inventory, inventory.hotbar.indexOf(activeSlot));
+                const reloadMessage = this.startReload(inventory, inventory.hotbar.indexOf(activeSlot));
+                if (reloadMessage) game?.notifications?.add(reloadMessage, '#fbbf24', 1.8);
             }
         }
     }
@@ -6162,6 +6188,8 @@ class Player extends Entity {
         this.cooldownTimer = 0.62;
         game?.sound?.play('melee');
         this.isSwingingMelee = true; this.swingProgress = 0;
+        this.attackAnimation = 0.34;
+        this.attackAnimationKind = 'swing';
         this.meleeDef = { name: activeSlot.itemDef?.name || '工具', type: 'melee', damage, range: 1.45, knockback: 0.75 };
         this.meleeSwingTriggered = { damage, angle: this.aimAngle, range: 1.45, knockback: 0.75 };
         if (game?.aimTarget?.kind === 'wildlife') game.notifications.add(`🛠️ 以${activeSlot.itemDef?.name || '工具'}攻擊生物。`, '#fbbf24', 1.2);
@@ -6174,17 +6202,21 @@ class Player extends Entity {
         }
 
         const wDef = activeSlot.weaponDef;
-        if (activeSlot.loadedAmmo >= wDef.magSize) return;
+        activeSlot.loadedAmmo = Math.max(0, Number(activeSlot.loadedAmmo) || 0);
+        if (activeSlot.loadedAmmo >= wDef.magSize) return '彈匣已滿。';
 
         const reserveAmmo = inventory.getItemCount(wDef.ammoType);
-        if (reserveAmmo <= 0) return;
+        if (reserveAmmo <= 0) return `沒有${ITEMS[wDef.ammoType]?.name || '相容彈藥'}。`;
 
         this.isReloading = true;
         this.reloadTimer = wDef.reloadTime;
         this.reloadingHotbarIndex = hotbarIndex;
+        this.attackAnimation = wDef.reloadTime;
+        this.attackAnimationKind = 'reload';
+        return `正在裝填${wDef.name}…`;
     }
 
-    finishReload(inventory) {
+    finishReload(inventory, game = null) {
         this.isReloading = false;
         const activeSlot = inventory.hotbar[this.reloadingHotbarIndex];
         this.reloadingHotbarIndex = null;
@@ -6193,6 +6225,7 @@ class Player extends Entity {
         }
 
         const wDef = activeSlot.weaponDef;
+        activeSlot.loadedAmmo = Math.max(0, Number(activeSlot.loadedAmmo) || 0);
         const needed = wDef.magSize - activeSlot.loadedAmmo;
         const available = inventory.getItemCount(wDef.ammoType);
         const toLoad = Math.min(needed, available);
@@ -6200,6 +6233,8 @@ class Player extends Entity {
         if (toLoad > 0) {
             inventory.removeItem(wDef.ammoType, toLoad);
             activeSlot.loadedAmmo += toLoad;
+            game?.sound?.play('reload');
+            game?.notifications?.add(`裝填完成：${activeSlot.loadedAmmo}/${wDef.magSize}`, '#86efac', 1.4);
         }
     }
 
@@ -6289,8 +6324,16 @@ class Player extends Entity {
     /**
      * 繪製 2.5D 主角外觀
      */
-    render(ctx, camera) {
+    render(ctx, camera, activeSlot = null) {
         const { x: sx, y: sy } = IsoEngine.worldToScreen(this.x, this.y, this.z, camera);
+        const dx = Math.cos(this.aimAngle || 0), dy = Math.sin(this.aimAngle || 0);
+        const aimX = dx - dy, aimY = (dx + dy) * 0.5;
+        const aimLen = Math.hypot(aimX, aimY) || 1;
+        const nx = aimX / aimLen, ny = aimY / aimLen;
+        const charge = Math.min(1, (this.weaponChargeProgress || 0) / 2.4);
+        const animation = this.isReloading
+            ? 0.2 + Math.sin(this.reloadTimer * 13) * 0.12
+            : this.attackAnimation > 0 ? Math.sin(Math.min(1, this.attackAnimation / 0.34) * Math.PI) : 0;
 
         ctx.save();
 
@@ -6300,22 +6343,36 @@ class Player extends Entity {
         ctx.ellipse(sx, sy, 10, 5, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // 身體 (深藍戰術衝鋒衣)
-        IsoEngine.drawIsoBlock(ctx, sx, sy, 32, '#1e3a8a', '#1e293b', '#0f172a');
+        // Detailed pixel survivor silhouette: boots, backpack, jacket, face and helmet.
+        ctx.fillStyle = '#111827'; ctx.fillRect(sx - 8, sy - 13, 6, 12); ctx.fillRect(sx + 2, sy - 13, 6, 12);
+        ctx.fillStyle = '#475569'; ctx.fillRect(sx - 9, sy - 3, 7, 4); ctx.fillRect(sx + 1, sy - 3, 8, 4);
+        ctx.fillStyle = '#713f12'; ctx.fillRect(sx - 12, sy - 31, 6, 16);
+        ctx.fillStyle = '#b7793c'; ctx.fillRect(sx - 11, sy - 29, 4, 9);
+        ctx.fillStyle = '#1e3a8a'; ctx.fillRect(sx - 7, sy - 27, 14, 15);
+        ctx.fillStyle = '#334155'; ctx.fillRect(sx - 8, sy - 15, 16, 4);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(sx - 5, sy - 24, 3, 3); ctx.fillRect(sx + 3, sy - 24, 3, 3);
+        ctx.fillStyle = '#d6a45b'; ctx.fillRect(sx - 5, sy - 37, 10, 10);
+        ctx.fillStyle = '#1f2937'; ctx.fillRect(sx - 7, sy - 39, 14, 6); ctx.fillRect(sx - 5, sy - 42, 10, 4);
+        ctx.fillStyle = '#fbbf24'; ctx.fillRect(sx - 1, sy - 34, 2, 2);
 
-        // 頭部與戰術頭盔
-        ctx.fillStyle = '#f8fafc';
-        ctx.beginPath();
-        ctx.arc(sx, sy - 34, 6.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 面向準星方向
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy - 22);
-        ctx.lineTo(sx + Math.cos(this.aimAngle) * 16, sy - 22 + Math.sin(this.aimAngle) * 10);
-        ctx.stroke();
+        const handX = sx + nx * (8 + animation * 7 - charge * 5);
+        const handY = sy - 23 + ny * (5 + animation * 5 - charge * 3);
+        ctx.strokeStyle = '#d6a45b'; ctx.lineWidth = 4; ctx.lineCap = 'square';
+        ctx.beginPath(); ctx.moveTo(sx - 5, sy - 23); ctx.lineTo(handX, handY); ctx.stroke();
+        if (activeSlot?.type === 'weapon') {
+            const recoil = this.attackAnimationKind === 'fire' && this.attackAnimation > 0 ? 5 : 0;
+            const swing = this.attackAnimationKind === 'swing' && this.attackAnimation > 0 ? (animation - 0.5) * 1.7 : 0;
+            ctx.save(); ctx.translate(handX - nx * recoil, handY); ctx.rotate(Math.atan2(ny, nx) + swing);
+            ArtRenderer.renderItem(ctx, { type: 'weapon', id: activeSlot.id, itemDef: activeSlot.itemDef, weaponDef: activeSlot.weaponDef }, 7, 0, 25);
+            ctx.restore();
+        } else if (activeSlot?.type === 'item' && activeSlot.itemDef?.toolType) {
+            ctx.save(); ctx.translate(handX, handY); ctx.rotate(Math.atan2(ny, nx) + (animation - 0.5) * 1.1);
+            ArtRenderer.renderItem(ctx, activeSlot.itemDef, 6, 0, 24); ctx.restore();
+        }
+        if (charge > 0) {
+            ctx.strokeStyle = `rgba(251,191,36,${0.35 + charge * 0.5})`; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(sx, sy - 21, 17 + charge * 7, -Math.PI * 0.8, -Math.PI * 0.15); ctx.stroke();
+        }
 
         ctx.restore();
     }
@@ -6739,7 +6796,7 @@ class ZombieManager {
      * @param {object|null} timeSystem 日夜時鐘系統
      * @returns {{killed: number, score: number, hordeAlert: string|null}}
      */
-    update(dt, player, cityMap, bullets, barricades, particles, timeSystem = null) {
+    update(dt, player, cityMap, bullets, barricades, particles, timeSystem = null, sound = null) {
         let hordeAlert = null;
         const sharesFloor = zombie => {
             const playerFloor = player.floorLevel || 0;
@@ -6832,6 +6889,8 @@ class ZombieManager {
 
                     if (diffAngle < 1.1) { // 扇形打擊面
                         particles.addBlood(z.x, z.y, swing.angle, 10);
+                        particles.addFloatingText(z.x, z.y, `-${swing.damage}`, '#fecaca');
+                        sound?.play('damage');
                         const isDead = z.takeDamage(swing.damage, swing.angle, swing.knockback);
                         if (isDead) {
                             totalKilled++;
@@ -6855,6 +6914,8 @@ class ZombieManager {
                     bullet.isActive = false;
                     const hitAngle = Math.atan2(bullet.vy, bullet.vx);
                     particles.addBlood(z.x, z.y, hitAngle, 8);
+                    particles.addFloatingText(z.x, z.y, `-${bullet.damage}`, '#fecaca');
+                    sound?.play('damage');
 
                     const isDead = z.takeDamage(bullet.damage, hitAngle, 1.2);
                     if (isDead) {
@@ -6933,7 +6994,8 @@ class InventorySystem {
 
         if (itemDef.category === 'weapon') {
             for (let i = 0; i < count; i++) {
-                const slot = { type: 'weapon', id: itemDef.id, weaponDef: itemDef.weaponDef, itemDef };
+                const slot = { type: 'weapon', id: itemDef.id, weaponDef: itemDef.weaponDef, itemDef,
+                    loadedAmmo: itemDef.weaponDef?.type === 'ranged' ? 0 : undefined };
                 const hotbarIndex = this.hotbar.findIndex(entry => !entry);
                 if (hotbarIndex >= 0) {
                     this.hotbar[hotbarIndex] = slot;
@@ -7057,6 +7119,9 @@ class InventorySystem {
             if (normalized && !normalized.type) {
                 if (normalized.weaponDef) normalized.type = 'weapon';
                 else if (normalized.itemDef) normalized.type = 'item';
+            }
+            if (normalized?.type === 'weapon' && normalized.weaponDef?.type === 'ranged') {
+                normalized.loadedAmmo = Math.max(0, Number(normalized.loadedAmmo) || 0);
             }
             this.hotbar[index] = normalized;
         } else {
@@ -7749,7 +7814,21 @@ class ArtRenderer {
         ctx.fillStyle = 'rgba(15,23,42,.48)'; ctx.beginPath(); ctx.ellipse(0, 11, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
         ctx.shadowBlur = 0;
 
-        if (weapon || ['pistol','shotgun','rifle','crossbow'].includes(id)) {
+        if (weapon && item.weaponDef?.type === 'melee') {
+            ctx.rotate(-.55); ctx.lineCap = 'round';
+            if (id === 'survival_knife') {
+                ctx.strokeStyle = '#5b341b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-8,8); ctx.lineTo(0,1); ctx.stroke();
+                ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.moveTo(-1,2); ctx.lineTo(11,-8); ctx.lineTo(8,2); ctx.lineTo(1,5); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#475569'; ctx.fillRect(-3,1,5,2);
+            } else {
+                ctx.strokeStyle = '#7c4a28'; ctx.lineWidth = id === 'baseball_bat' ? 6 : 4;
+                ctx.beginPath(); ctx.moveTo(-9,8); ctx.lineTo(9,-8); ctx.stroke();
+                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
+                if (id === 'crowbar') { ctx.beginPath(); ctx.moveTo(5,-5); ctx.lineTo(11,-10); ctx.lineTo(8,-12); ctx.stroke(); }
+                else if (id !== 'baseball_bat') { ctx.beginPath(); ctx.moveTo(-5,4); ctx.lineTo(5,-6); ctx.stroke(); }
+            }
+        } else if (weapon || ['pistol','shotgun','rifle','crossbow'].includes(id)) {
             const metal = ctx.createLinearGradient(-12,-5,10,5); metal.addColorStop(0,'#e2e8f0'); metal.addColorStop(.45,'#64748b'); metal.addColorStop(1,'#1e293b');
             ctx.rotate(-.25); ctx.fillStyle=metal; ctx.strokeStyle='#0f172a'; ctx.lineWidth=1.5;
             if (id === 'crossbow' || id.includes('crossbow')) {
@@ -10330,7 +10409,11 @@ class Game {
         if (!animal || !this.cityMap.scenery.includes(animal) || (animal.floorLevel || 0) !== (floorLevel || 0)) return;
         if ((floorLevel || 0) > 0 && this.cityMap.getBuildingAt(animal.x, animal.y)?.id !== buildingId) return;
         const toughness = { rabbit: 18, lizard: 20, fox: 28, deer: 42, goat: 36, boar: 48, bear: 110 }[animal.type] || 30;
+        if (!Number.isFinite(animal.maxHealth)) animal.maxHealth = toughness;
         animal.health = (animal.health ?? toughness) - damage;
+        this.particleSystem.addBlood(animal.x, animal.y, angle, 6);
+        this.particleSystem.addFloatingText(animal.x, animal.y, `-${damage}`, '#fecaca');
+        this.sound?.play('damage');
         if (animal.health > 0) {
             animal.x += Math.cos(angle) * 0.9; animal.y += Math.sin(angle) * 0.9;
             animal.isoDepth = IsoEngine.getDepth(animal.x, animal.y, 0.15);
@@ -10842,7 +10925,7 @@ class Game {
             if (!weapon) return false;
             for (const material of recipe.materials) this.inventory.removeItem(material.itemId, material.count);
             const weaponItem = { id: weapon.id, name: weapon.name, icon: '🔫', category: 'weapon', weaponDef: weapon };
-            const slot = { type: 'weapon', id: weapon.id, itemDef: weaponItem, weaponDef: { ...weapon, attachments: [] } };
+            const slot = { type: 'weapon', id: weapon.id, itemDef: weaponItem, weaponDef: { ...weapon, attachments: [] }, loadedAmmo: 0 };
             if (hotbarSlot >= 0) {
                 this.inventory.hotbar[hotbarSlot] = slot;
                 this.input.selectedHotbarIndex = hotbarSlot;
@@ -11699,7 +11782,7 @@ class Game {
 
         // 5. 更新喪屍集群、近戰與子彈碰撞（導入晝夜調控）
         const zmResult = this.zombieManager.update(
-            dt, this.player, this.cityMap, this.bullets, this.barricades, this.particleSystem, this.timeSystem
+            dt, this.player, this.cityMap, this.bullets, this.barricades, this.particleSystem, this.timeSystem, this.sound
         );
 
         if (zmResult.killed > 0) {
@@ -11837,7 +11920,7 @@ class Game {
         // (D) 主角
         renderables.push({
             isoDepth: this.player.isoDepth,
-            render: () => this.player.render(this.ctx, this.camera)
+            render: () => this.player.render(this.ctx, this.camera, this.inventory.hotbar[this.input.selectedHotbarIndex])
         });
 
         // (E) 喪屍群（傳入 isNight 渲染夜間眼部微光）
