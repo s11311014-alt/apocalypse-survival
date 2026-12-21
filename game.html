@@ -1310,7 +1310,11 @@ class PixelArt {
         ctx.fillStyle = 'rgba(0,0,0,.30)'; ctx.fillRect(x - 15, y + 6, 30, 5);
         if (type === 'campfire') {
             platform('#4f3928', '#382619', '#251a14');
-            px(-6, -4, 5, 1, '#9a6235'); px(1, -5, 5, 1, '#704326');
+            for (const [ox, oy] of [[-9,-4],[-6,-8],[6,-8],[9,-4]]) {
+                ctx.fillStyle = '#596269'; ctx.beginPath(); ctx.ellipse(x + ox, y + oy, 4, 3, -.2, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#a2acab'; ctx.fillRect(x + ox - 1, y + oy - 2, 2, 1);
+            }
+            px(-6, -4, 5, 2, '#9a6235'); px(1, -5, 5, 2, '#704326');
             px(-3, -8, 2, 4, prop.isLit ? '#ff6b20' : '#52616a');
             if (prop.isLit) { px(-2, -11, 2, 3, '#ffd166'); px(1, -9, 2, 2, '#e84a16'); }
         } else if (type === 'workbench' || type === 'metal_workbench' || type === 'weapon_workbench') {
@@ -1322,6 +1326,8 @@ class PixelArt {
             px(-13, -8, 3, 12, metal ? '#64737b' : '#75472a'); px(10, -8, 3, 12, metal ? '#56656b' : '#5c3822');
             px(-11, 1, 21, 2, metal ? '#9ba9ad' : '#b7804e');
             px(-6, -16, 4, 2, '#d8e0e4'); px(4, -16, 3, 2, '#cf4940');
+            px(-13, -10, 3, 3, '#263039'); px(10, -10, 3, 3, '#263039');
+            ctx.fillStyle = '#d6dde0'; ctx.beginPath(); ctx.arc(x - 8, y - 17, 1.2, 0, Math.PI * 2); ctx.arc(x + 8, y - 17, 1.2, 0, Math.PI * 2); ctx.fill();
             if (type === 'weapon_workbench') { px(-2, -20, 2, 6, '#26303a'); px(-4, -20, 2, 2, '#d3d8dc'); }
         } else if (type === 'storage_box') {
             platform('#b36e36', '#75421e', '#512b18');
@@ -1333,11 +1339,17 @@ class PixelArt {
             prism(x, y - 24, 19, 14, 21, '#62a866', '#367447', '#245438');
             px(-5, -24, 10, 7, '#56a15b'); px(-3, -28, 4, 4, '#e8e4b7'); px(-2, -16, 4, 3, '#f0df78');
             px(-5, -7, 10, 2, '#c5db70');
+            px(-7, -20, 3, 4, '#273b34'); px(4, -20, 3, 4, '#273b34'); px(-6, -19, 2, 2, '#b8d4ac');
+            ctx.fillStyle = '#b6c5bd'; ctx.fillRect(x - 7, y - 31, 5, 3); ctx.fillRect(x + 2, y - 31, 5, 3);
         } else if (type === 'wind_generator') {
             platform('#7b8589', '#4a555a', '#313b40');
-            px(-3, -19, 6, 10, '#9aa7ad'); px(-2, -31, 4, 12, '#d9e1e4');
-            px(-11, -32, 9, 3, '#d6e0e5'); px(2, -32, 9, 3, '#d6e0e5'); px(-2, -36, 4, 5, '#56666d');
-            px(-3, -35, 6, 4, '#f1c75b');
+            prism(x, y - 13, 19, 14, 9, '#9da9ad', '#65747b', '#46545a');
+            px(-3, -20, 6, 10, '#9aa7ad'); px(-2, -31, 4, 12, '#d9e1e4');
+            px(-3, -34, 6, 4, '#56666d'); px(-3, -36, 6, 4, '#f1c75b');
+            ctx.fillStyle = '#d6e0e5';
+            ctx.beginPath(); ctx.moveTo(x - 3, y - 34); ctx.lineTo(x - 22, y - 40); ctx.lineTo(x - 20, y - 44); ctx.lineTo(x - 2, y - 37); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(x + 3, y - 34); ctx.lineTo(x + 21, y - 40); ctx.lineTo(x + 19, y - 44); ctx.lineTo(x + 2, y - 37); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(x, y - 36); ctx.lineTo(x - 4, y - 18); ctx.lineTo(x, y - 18); ctx.lineTo(x + 2, y - 35); ctx.closePath(); ctx.fill();
         } else if (type === 'diesel_engine') {
             platform('#59656b', '#343e43', '#252d31');
             prism(x, y - 17, 28, 17, 15, '#899598', '#5f6d72', '#354148');
@@ -1507,10 +1519,12 @@ class Container {
                 ctx.font = this.carcassSpecies === 'bear' ? '24px sans-serif' : '20px sans-serif'; ctx.textAlign = 'center';
                 ctx.fillText(carcassIcon, sx, sy - 4);
             } else {
-                ctx.fillStyle = '#a16207'; ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1;
-                ctx.beginPath(); ctx.roundRect(sx - 7, sy - 13, 14, 11, 3); ctx.fill(); ctx.stroke();
                 const itemId = this.lootPool[0]?.itemId;
-                ArtRenderer.renderItem(ctx, ITEMS[itemId], sx, sy - 14, 18);
+                // Loose supplies sit directly on the ground; the item sprite
+                // itself is the pickup cue, with no colored marker tile.
+                ctx.fillStyle = 'rgba(0,0,0,.30)';
+                ctx.beginPath(); ctx.ellipse(sx, sy - 1, 8, 3, 0, 0, Math.PI * 2); ctx.fill();
+                ArtRenderer.renderItem(ctx, ITEMS[itemId], sx, sy - 8, 22);
             }
         } else if (this.type === 'storage_box') {
             PixelArt.drawPlaced(ctx, { type: 'storage_box' }, sx, sy);
@@ -1534,30 +1548,42 @@ class Container {
 
             ctx.fillStyle = this.isLooted ? '#241a12' : '#fef08a';
             ctx.fillRect(sx - 4, sy - boxH - 2, 8, 4);
+            ctx.strokeStyle = 'rgba(235,190,117,.72)'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(sx - 13, sy - 15); ctx.lineTo(sx + 13, sy - 15);
+            ctx.moveTo(sx, sy - 19); ctx.lineTo(sx, sy - 1); ctx.stroke();
+            ctx.fillStyle = '#d9a45d'; ctx.fillRect(sx - 10, sy - 16, 3, 2); ctx.fillRect(sx + 7, sy - 16, 3, 2);
 
         } else if (this.type === 'cargo_container') {
-            const closedColor = this.locked ? '#7c2d12' : (this.isLooted ? '#334155' : '#0e7490');
-            IsoEngine.drawIsoBlock(ctx, sx, sy, 36, closedColor, '#334155', '#1e293b');
-            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+            const closedColor = this.locked ? '#8d492b' : (this.isLooted ? '#46545d' : '#16809a');
+            const left = this.isLooted ? '#29343b' : '#176578', right = '#102e3d';
+            IsoEngine.drawIsoBlock(ctx, sx, sy, 36, closedColor, left, right);
+            ctx.strokeStyle = '#a8c5c9'; ctx.lineWidth = 1.4;
+            for (const dx of [-12, -6, 0, 6, 12]) {
+                ctx.beginPath(); ctx.moveTo(sx + dx, sy - 32); ctx.lineTo(sx + dx, sy - 5); ctx.stroke();
+            }
+            ctx.strokeStyle = '#c3d1d1'; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.moveTo(sx - 14, sy - 28); ctx.lineTo(sx + 14, sy - 28); ctx.moveTo(sx - 14, sy - 17); ctx.lineTo(sx + 14, sy - 17); ctx.stroke();
-            ctx.fillStyle = this.locked ? '#fbbf24' : '#cbd5e1';
-            ctx.fillRect(sx - 3, sy - 25, 6, 8);
+            ctx.fillStyle = this.locked ? '#f5bc48' : '#cbd5e1';
+            ctx.fillRect(sx - 3, sy - 25, 6, 8); ctx.fillRect(sx - 14, sy - 34, 3, 30); ctx.fillRect(sx + 11, sy - 34, 3, 30);
+            ctx.fillStyle = '#f1d48a'; ctx.fillRect(sx - 16, sy - 35, 5, 3); ctx.fillRect(sx + 11, sy - 35, 5, 3);
             if (this.locked) {
                 ctx.fillStyle = '#fef3c7'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔒', sx, sy - 39);
             }
 
         } else if (this.type === 'shelf') {
             // 便利商店金屬貨架
-            const shelfH = 34;
-            IsoEngine.drawIsoBlock(ctx, sx, sy, shelfH, '#64748b', '#475569', '#334155');
-
+            const shelfH = 33;
+            IsoEngine.drawIsoBlock(ctx, sx, sy, shelfH, '#71838a', '#475960', '#2c3b42');
+            ctx.fillStyle = '#29363b'; ctx.fillRect(sx - 12, sy - shelfH + 2, 24, 3);
+            ctx.fillRect(sx - 12, sy - shelfH + 14, 24, 3); ctx.fillRect(sx - 12, sy - shelfH + 26, 24, 3);
+            ctx.fillStyle = '#829196'; ctx.fillRect(sx - 10, sy - shelfH + 5, 2, 26); ctx.fillRect(sx + 8, sy - shelfH + 5, 2, 26);
             if (!this.isLooted) {
-                ctx.fillStyle = '#ef4444';
-                ctx.fillRect(sx - 8, sy - shelfH + 4, 5, 6);
-                ctx.fillStyle = '#38bdf8';
-                ctx.fillRect(sx + 2, sy - shelfH + 4, 5, 6);
-                ctx.fillStyle = '#eab308';
-                ctx.fillRect(sx - 4, sy - shelfH + 14, 7, 5);
+                const goods = [[-8,-25,'#ef4444'],[-2,-24,'#d9aa55'],[5,-25,'#50a6c0'],[-6,-14,'#74a65a'],[2,-14,'#cf6755'],[8,-14,'#e9c66f']];
+                for (const [dx,dy,color] of goods) {
+                    ctx.fillStyle = '#18242b'; ctx.fillRect(sx + dx, sy + dy + 2, 5, 8);
+                    ctx.fillStyle = color; ctx.fillRect(sx + dx, sy + dy, 5, 7);
+                    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(sx + dx + 1, sy + dy + 1, 1, 4);
+                }
             }
 
         } else if (this.type === 'med_cabinet') {
@@ -1577,6 +1603,9 @@ class Container {
             ctx.fillStyle = '#dc2626';
             ctx.fillRect(sx - 12, sy - carH + 12, 4, 3);
             ctx.fillRect(sx + 8, sy - carH + 12, 4, 3);
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(sx - 8, sy - carH + 5); ctx.lineTo(sx + 7, sy - carH + 5); ctx.lineTo(sx + 10, sy - carH + 11); ctx.lineTo(sx - 5, sy - carH + 11); ctx.closePath(); ctx.stroke();
+            ctx.fillStyle = '#8b3a2b'; ctx.fillRect(sx - 12, sy - 7, 24, 3);
 
         } else if (this.type === 'military_crate') {
             // 軍用戰術迷彩箱
@@ -1915,15 +1944,42 @@ class CityMap {
     update(dt, player) {
         this.markExplored(player.x, player.y, 1, player.floorLevel || 0);
         for (const animal of this.scenery.filter(prop => ['rabbit', 'deer', 'lizard', 'goat', 'bear', 'fox', 'boar'].includes(prop.type))) {
-            animal.wanderTimer = (animal.wanderTimer ?? Math.random() * 2) - dt;
-            if (animal.wanderTimer > 0) continue;
-            animal.wanderTimer = 1.4 + Math.random() * 3.5;
-            const directions = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]];
-            const [dx, dy] = directions[Math.floor(Math.random() * directions.length)];
-            const nx = Math.floor(animal.x + dx), ny = Math.floor(animal.y + dy), tile = this.grid[nx]?.[ny];
-            const habitat = animal.type === 'rabbit' ? tile === TILE_TYPES.GRASSLAND : animal.type === 'deer' ? tile === TILE_TYPES.FOREST_FLOOR : animal.type === 'goat' ? tile === TILE_TYPES.MOUNTAIN : animal.type === 'bear' ? [TILE_TYPES.FOREST_FLOOR, TILE_TYPES.SNOW].includes(tile) : animal.type === 'fox' ? [TILE_TYPES.WASTELAND, TILE_TYPES.GRASSLAND].includes(tile) : animal.type === 'boar' ? tile === TILE_TYPES.FOREST_FLOOR : [TILE_TYPES.DESERT, TILE_TYPES.WASTELAND].includes(tile);
-            if (habitat && !this.getBuildingAt(nx, ny) && !this.isBlockedTile(tile)) {
-                animal.x = nx + 0.5; animal.y = ny + 0.5; animal.isoDepth = IsoEngine.getDepth(animal.x, animal.y, 0.15);
+            animal.wanderTimer = (animal.wanderTimer ?? Math.random() * 1.5) - dt;
+            animal.walkCycle = (animal.walkCycle || 0) + dt * (animal.wanderTargetX == null ? 1.8 : 10);
+            if (animal.wanderTargetX == null && animal.wanderTimer <= 0) {
+                animal.wanderTimer = 1.8 + Math.random() * 2.8;
+                const directions = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+                const [dx, dy] = directions[Math.floor(Math.random() * directions.length)];
+                const targetX = Math.floor(animal.x + dx * (1 + Math.random() * 2));
+                const targetY = Math.floor(animal.y + dy * (1 + Math.random() * 2));
+                const tile = this.grid[targetX]?.[targetY];
+                const habitat = animal.type === 'rabbit' ? tile === TILE_TYPES.GRASSLAND : animal.type === 'deer' ? tile === TILE_TYPES.FOREST_FLOOR : animal.type === 'goat' ? tile === TILE_TYPES.MOUNTAIN : animal.type === 'bear' ? [TILE_TYPES.FOREST_FLOOR, TILE_TYPES.SNOW].includes(tile) : animal.type === 'fox' ? [TILE_TYPES.WASTELAND, TILE_TYPES.GRASSLAND].includes(tile) : animal.type === 'boar' ? tile === TILE_TYPES.FOREST_FLOOR : [TILE_TYPES.DESERT, TILE_TYPES.WASTELAND].includes(tile);
+                if (habitat && !this.getBuildingAt(targetX, targetY) && !this.isBlockedTile(tile)) {
+                    animal.wanderTargetX = targetX + 0.5;
+                    animal.wanderTargetY = targetY + 0.5;
+                }
+            }
+            if (animal.wanderTargetX != null) {
+                const dx = animal.wanderTargetX - animal.x, dy = animal.wanderTargetY - animal.y;
+                const distance = Math.hypot(dx, dy);
+                if (distance < 0.07) {
+                    animal.wanderTargetX = animal.wanderTargetY = null;
+                    animal.wanderTimer = 0.45 + Math.random() * 0.9;
+                } else {
+                    const speed = animal.type === 'rabbit' || animal.type === 'fox' ? 1.45 : animal.type === 'bear' ? 0.65 : 0.95;
+                    const step = Math.min(distance, speed * dt);
+                    const nextX = animal.x + dx / distance * step, nextY = animal.y + dy / distance * step;
+                    const tile = this.grid[Math.floor(nextX)]?.[Math.floor(nextY)];
+                    if (tile !== undefined && !this.isBlockedTile(tile) && !this.getBuildingAt(nextX, nextY)) {
+                        animal.x = nextX; animal.y = nextY;
+                        const screenMotionX = dx - dy;
+                        if (Math.abs(screenMotionX) > 0.001) animal.facingScreenX = Math.sign(screenMotionX);
+                        animal.isoDepth = IsoEngine.getDepth(animal.x, animal.y, 0.15);
+                    } else {
+                        animal.wanderTargetX = animal.wanderTargetY = null;
+                        animal.wanderTimer = 0.5;
+                    }
+                }
             }
         }
         this.sandstormJustStarted = false;
@@ -2509,35 +2565,48 @@ class CityMap {
     repairRiverBuildingOverlaps() {
         const mainCenter = y => {
             const localY = y - 220;
-            if (localY <= 70) return Math.round(158 - localY * 0.55 + Math.sin(localY / 13) * 2) + 100;
-            if (localY <= 100) return Math.round(119 - (localY - 70) * 0.8 + Math.sin(localY / 13)) + 100;
-            if (localY <= 150) return 95 + Math.round(Math.sin(localY / 24)) + 100;
-            if (localY <= 205) return Math.round(95 - (localY - 150) * 0.42 + Math.sin(localY / 15) * 1.5) + 100;
-            return 72 + Math.round(Math.sin(localY / 30)) + 100;
+            const bends = [[6, 155], [70, 120], [100, 95], [150, 95], [205, 72], [439, 72]];
+            let i = 0;
+            while (i < bends.length - 2 && localY > bends[i + 1][0]) i++;
+            const [y0, x0] = bends[i], [y1, x1] = bends[i + 1];
+            const t = Math.max(0, Math.min(1, (localY - y0) / (y1 - y0)));
+            const smooth = t * t * (3 - 2 * t);
+            return Math.round(x0 + (x1 - x0) * smooth + Math.sin(localY / 18) * 1.2) + 100;
         };
         const route = (centerAt, minY, maxY) => {
-            let previous = null;
+            let previous = Math.round(centerAt(minY));
             for (let y = minY; y <= maxY; y++) {
-                const base = centerAt(y);
-                let center = base;
-                for (const building of this.buildings) {
-                    if (y < building.y1 - 7 || y > building.y2 + 7 || center < building.x1 - 3 || center > building.x2 + 3) continue;
-                    const left = building.x1 - 4, right = building.x2 + 4;
-                    const target = Math.abs(left - base) <= Math.abs(right - base) ? left : right;
-                    const blend = y < building.y1 ? (y - (building.y1 - 7)) / 7 : y > building.y2 ? ((building.y2 + 7) - y) / 7 : 1;
-                    center = Math.round(center + (target - center) * Math.max(0, Math.min(1, blend)));
+                const base = Math.round(centerAt(y));
+                const candidates = [];
+                for (let x = Math.max(3, base - 90); x <= Math.min(this.cols - 4, base + 90); x++) {
+                    if (Math.abs(x - previous) > 2) continue;
+                    let blocked = false;
+                    for (let offset = -2; offset <= 2 && !blocked; offset++) {
+                        const tx = x + offset, tile = this.grid[tx]?.[y];
+                        if (tile === undefined || [TILE_TYPES.WALL, TILE_TYPES.DOORWAY, TILE_TYPES.STORE_FLOOR,
+                            TILE_TYPES.CLINIC_FLOOR, TILE_TYPES.POLICE_FLOOR, TILE_TYPES.WORKSHOP_FLOOR,
+                            TILE_TYPES.RESIDENTIAL_FLOOR, TILE_TYPES.MILITARY_FLOOR, TILE_TYPES.SUBURB_FLOOR,
+                            TILE_TYPES.SAND_CITY_FLOOR].includes(tile) || this.buildings.some(b =>
+                            tx >= b.x1 && tx <= b.x2 && y >= b.y1 && y <= b.y2)) blocked = true;
+                    }
+                    if (!blocked) candidates.push({ x, score: Math.abs(x - base) * 1.8 + Math.abs(x - previous) * 0.4 });
                 }
-                if (previous !== null && Math.abs(center - previous) > 3) center = previous + Math.sign(center - previous) * 3;
+                const center = candidates.sort((a, b) => a.score - b.score)[0]?.x ?? base;
                 previous = center;
                 for (let x = base - 3; x <= base + 3; x++) {
                     if (this.buildings.some(b => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2)) continue;
                     if ([TILE_TYPES.RIVER, TILE_TYPES.RIVER_BANK, TILE_TYPES.CANAL_BANK].includes(this.grid[x]?.[y])) this.grid[x][y] = TILE_TYPES.GRASS_RUBBLE;
                 }
                 for (let offset = -2; offset <= 2; offset++) {
-                    const x = center + offset;
-                    if (this.buildings.some(b => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2)) continue;
+                    const x = center + offset, inBuilding = this.buildings.some(b => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2);
+                    if (inBuilding || [TILE_TYPES.WALL, TILE_TYPES.DOORWAY, TILE_TYPES.STORE_FLOOR,
+                        TILE_TYPES.CLINIC_FLOOR, TILE_TYPES.POLICE_FLOOR, TILE_TYPES.WORKSHOP_FLOOR,
+                        TILE_TYPES.RESIDENTIAL_FLOOR, TILE_TYPES.MILITARY_FLOOR, TILE_TYPES.SUBURB_FLOOR,
+                        TILE_TYPES.SAND_CITY_FLOOR].includes(this.grid[x]?.[y])) continue;
                     const tile = Math.abs(offset) <= 1 ? TILE_TYPES.RIVER : TILE_TYPES.RIVER_BANK;
-                    if (![TILE_TYPES.WALL, TILE_TYPES.DOORWAY, TILE_TYPES.ROAD, TILE_TYPES.BRIDGE, TILE_TYPES.RIVER_BRIDGE].includes(this.grid[x]?.[y])) this.grid[x][y] = tile;
+                    const oldTile = this.grid[x]?.[y];
+                    if ([TILE_TYPES.ROAD, TILE_TYPES.BRIDGE].includes(oldTile)) this.grid[x][y] = Math.abs(offset) <= 1 ? TILE_TYPES.RIVER_BRIDGE : TILE_TYPES.BRIDGE;
+                    else this.grid[x][y] = tile;
                 }
             }
         };
@@ -2581,7 +2650,9 @@ class CityMap {
         this.floorWalls = [];
         for (const building of this.buildings.filter(b => b.floorCount > 1)) {
             const up = { x: building.x1 + 2, y: building.y1 + 2 };
-            const down = { x: building.x2 - 2, y: building.y2 - 2 };
+            // Keep the up and down landings side by side so the route is easy
+            // to read and the player can deliberately choose either marker.
+            const down = { x: Math.min(building.x2 - 2, up.x + 1), y: up.y };
             this.grid[up.x][up.y] = TILE_TYPES.STAIRS_UP;
             this.grid[down.x][down.y] = TILE_TYPES.STAIRS_DOWN;
             for (let floor = 0; floor < building.floorCount; floor++) {
@@ -3447,11 +3518,13 @@ class CityMap {
 
     generateWilderness() {
         const riverCenter = y => {
-            if (y <= 70) return Math.round(158 - y * 0.55 + Math.sin(y / 13) * 2);
-            if (y <= 100) return Math.round(119 - (y - 70) * 0.8 + Math.sin(y / 13));
-            if (y <= 150) return 95 + Math.round(Math.sin(y / 24));
-            if (y <= 205) return Math.round(95 - (y - 150) * 0.42 + Math.sin(y / 15) * 1.5);
-            return 72 + Math.round(Math.sin(y / 30));
+            const bends = [[6, 155], [70, 120], [100, 95], [150, 95], [205, 72], [439, 72]];
+            let i = 0;
+            while (i < bends.length - 2 && y > bends[i + 1][0]) i++;
+            const [y0, x0] = bends[i], [y1, x1] = bends[i + 1];
+            const t = Math.max(0, Math.min(1, (y - y0) / (y1 - y0)));
+            const smooth = t * t * (3 - 2 * t);
+            return Math.round(x0 + (x1 - x0) * smooth + Math.sin(y / 18) * 1.2);
         };
         const eastRiverCenter = y => 220 + Math.round(Math.sin(y / 19) * 10);
         const paintRiver = (x, y, tileType) => {
@@ -3473,6 +3546,36 @@ class CityMap {
         this.fruitTreeTiles = [];
         this.snowPineTiles.clear();
 
+        const routeRiver = (centerAt, startY, endY) => {
+            const path = new Map();
+            const protectedTiles = new Set([TILE_TYPES.WALL, TILE_TYPES.DOORWAY, TILE_TYPES.STORE_FLOOR,
+                TILE_TYPES.CLINIC_FLOOR, TILE_TYPES.POLICE_FLOOR, TILE_TYPES.WORKSHOP_FLOOR,
+                TILE_TYPES.RESIDENTIAL_FLOOR, TILE_TYPES.MILITARY_FLOOR, TILE_TYPES.SUBURB_FLOOR,
+                TILE_TYPES.SAND_CITY_FLOOR]);
+            let previous = centerAt(startY);
+            for (let y = startY; y < endY; y++) {
+                const desired = centerAt(y);
+                const candidates = [];
+                for (let shift = -42; shift <= 42; shift++) {
+                    const center = desired + shift;
+                    if (Math.abs(center - previous) > 2) continue;
+                    let blocked = false;
+                    for (let offset = -2; offset <= 2 && !blocked; offset++) {
+                        const x = center + offset, tile = this.grid[x]?.[y];
+                        if (tile === undefined || protectedTiles.has(tile) || this.buildings.some(b =>
+                            x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2)) blocked = true;
+                    }
+                    if (!blocked) candidates.push({ center, score: Math.abs(center - desired) * 1.6 + Math.abs(center - previous) * 0.35 });
+                }
+                const selected = candidates.sort((a, b) => a.score - b.score)[0]?.center ?? desired;
+                path.set(y, selected);
+                previous = selected;
+            }
+            return path;
+        };
+        const westRiverPath = routeRiver(riverCenter, 6, this.rows - 5);
+        const eastRiverPath = routeRiver(eastRiverCenter, 74, this.rows - 5);
+
         // 北境山脈與南方海岸擴展世界邊界，保留可通行山麓與港區陸地。
         for (let x = 4; x < this.cols - 4; x++) {
             for (let y = 4; y < this.rows - 4; y++) {
@@ -3488,7 +3591,7 @@ class CityMap {
         }
 
         for (let y = 6; y < this.rows - 5; y++) {
-            const center = riverCenter(y);
+            const center = westRiverPath.get(y) ?? riverCenter(y);
             for (let offset = -2; offset <= 2; offset++) {
                 const x = center + offset;
                 paintRiver(x, y, Math.abs(offset) <= 1 ? TILE_TYPES.RIVER : TILE_TYPES.RIVER_BANK);
@@ -3497,7 +3600,7 @@ class CityMap {
 
         // 東側河谷穿過闊葉林，與南方海灣相接。
         for (let y = 74; y < this.rows - 5; y++) {
-            const center = eastRiverCenter(y);
+            const center = eastRiverPath.get(y) ?? eastRiverCenter(y);
             for (let offset = -2; offset <= 2; offset++) {
                 const x = center + offset;
                 paintRiver(x, y, Math.abs(offset) <= 1 ? TILE_TYPES.RIVER : TILE_TYPES.RIVER_BANK);
@@ -3514,7 +3617,7 @@ class CityMap {
 
         // 河上橋面採透水格，讓水面視覺上不會被道路切斷。
         for (const y of [41, 110, 140]) {
-            const center = riverCenter(y);
+            const center = westRiverPath.get(y) ?? riverCenter(y);
             for (let offset = -2; offset <= 2; offset++) {
                 this.grid[center + offset][y] = Math.abs(offset) <= 1 ? TILE_TYPES.RIVER_BRIDGE : TILE_TYPES.BRIDGE;
             }
@@ -4735,6 +4838,10 @@ class CityMap {
         const { x: sx, y: sy } = IsoEngine.worldToScreen(prop.x, prop.y, z, camera);
         if (!IsoEngine.isVisible(sx, sy, 64, ctx.canvas.width, ctx.canvas.height)) return;
         ctx.save();
+        const isAnimal = ['rabbit', 'deer', 'lizard', 'goat', 'bear', 'fox', 'boar'].includes(prop.type);
+        if (isAnimal) {
+            ctx.translate(sx, 0); ctx.scale(prop.facingScreenX || 1, 1); ctx.translate(-sx, 0);
+        }
         if (['deer', 'lizard', 'goat', 'bear', 'fox', 'boar'].includes(prop.type)) {
             const palettes = {
                 deer: ['#9a633d','#d6aa7d'], goat: ['#d4c5a6','#f1e6d1'], bear: ['#4b382d','#8a6850'],
@@ -4751,7 +4858,11 @@ class CityMap {
             ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(13,-9,3.5,2.5,.2,0,Math.PI*2); ctx.fill();
             ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(11,-13,1.15,0,Math.PI*2); ctx.fill();
             ctx.strokeStyle = '#241b16'; ctx.lineWidth = 2;
-            for (const lx of [-8,-3,4,8]) { ctx.beginPath(); ctx.moveTo(lx,-3); ctx.lineTo(lx+(lx<0?-1:1),4); ctx.stroke(); }
+            const step = Math.sin(prop.walkCycle || 0) * 2.2;
+            for (const [index, lx] of [-8,-3,4,8].entries()) {
+                const legStep = index % 2 ? -step : step;
+                ctx.beginPath(); ctx.moveTo(lx,-3); ctx.lineTo(lx+(lx<0?-1:1),4 + legStep); ctx.stroke();
+            }
             if (prop.type === 'deer' || prop.type === 'goat') {
                 ctx.strokeStyle = prop.type === 'deer' ? '#d8c1a0' : '#786b55'; ctx.lineWidth = 1.8;
                 ctx.beginPath(); ctx.moveTo(10,-15); ctx.lineTo(8,-20); ctx.lineTo(6,-23); ctx.moveTo(8,-20); ctx.lineTo(11,-22); ctx.moveTo(9,-18); ctx.lineTo(13,-20); ctx.stroke();
@@ -4781,11 +4892,12 @@ class CityMap {
             ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
             ctx.beginPath(); ctx.moveTo(sx - 13, sy - 10); ctx.lineTo(sx + 4, sy - 2); ctx.stroke();
         } else if (prop.type === 'rabbit') {
+            const hop = Math.max(0, Math.sin(prop.walkCycle || 0)) * (prop.wanderTargetX == null ? 0.4 : 2.1);
             ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(sx, sy + 2, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#c4a484'; ctx.beginPath(); ctx.ellipse(sx, sy - 5, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(sx + 6, sy - 9, 5, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#b98f73'; ctx.beginPath(); ctx.ellipse(sx + 4, sy - 17, 2, 7, -0.2, 0, Math.PI * 2); ctx.ellipse(sx + 9, sy - 17, 2, 7, 0.2, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(sx + 8, sy - 10, 1, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#c4a484'; ctx.beginPath(); ctx.ellipse(sx, sy - 5 - hop, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(sx + 6, sy - 9 - hop, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#b98f73'; ctx.beginPath(); ctx.ellipse(sx + 4, sy - 17 - hop, 2, 7, -0.2, 0, Math.PI * 2); ctx.ellipse(sx + 9, sy - 17 - hop, 2, 7, 0.2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(sx + 8, sy - 10 - hop, 1, 0, Math.PI * 2); ctx.fill();
             if (Number.isFinite(prop.health) && Number.isFinite(prop.maxHealth) && prop.health < prop.maxHealth) {
                 ctx.fillStyle = '#17212b'; ctx.fillRect(sx - 11, sy - 26, 22, 4);
                 ctx.fillStyle = prop.health / prop.maxHealth > 0.4 ? '#65d278' : '#ef5959';
@@ -4855,13 +4967,18 @@ class CityMap {
             ctx.fillStyle = 'rgba(0,0,0,0.38)';
             ctx.beginPath(); ctx.ellipse(sx, sy, 29, 10, 0, 0, Math.PI * 2); ctx.fill();
             // Broken corner walls with a roof section fallen into the room.
-            IsoEngine.drawIsoBlock(ctx, sx - 12, sy + 1, 29, '#9ca3a7', '#70777b', '#4b5256');
-            IsoEngine.drawIsoBlock(ctx, sx + 7, sy - 3, 17, '#858b8f', '#62696d', '#454b4f');
-            IsoEngine.drawIsoBlock(ctx, sx + 3, sy + 5, 8, '#c2c6c8', '#858b8f', '#62696d');
-            ctx.fillStyle = '#202b35'; ctx.fillRect(sx - 16, sy - 17, 6, 8);
+            IsoEngine.drawIsoBlock(ctx, sx - 12, sy + 1, 32, '#b0aaa0', '#777873', '#505351');
+            IsoEngine.drawIsoBlock(ctx, sx + 7, sy - 3, 20, '#898b86', '#626662', '#444a49');
+            IsoEngine.drawIsoBlock(ctx, sx + 3, sy + 5, 9, '#c2b7a6', '#858078', '#62615b');
+            ctx.fillStyle = '#1b2a33'; ctx.fillRect(sx - 16, sy - 19, 7, 10); ctx.fillRect(sx + 5, sy - 17, 6, 8);
+            ctx.strokeStyle = '#c7b897'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx - 15, sy - 14); ctx.lineTo(sx - 10, sy - 14); ctx.moveTo(sx + 6, sy - 13); ctx.lineTo(sx + 10, sy - 13); ctx.stroke();
+            ctx.fillStyle = '#963f33'; ctx.beginPath(); ctx.moveTo(sx - 22, sy - 22); ctx.lineTo(sx - 8, sy - 28); ctx.lineTo(sx + 3, sy - 23); ctx.lineTo(sx - 12, sy - 17); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#d1c2a6'; ctx.lineWidth = 1;
+            for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(sx - 21 + i * 5, sy - 22 + i * .8); ctx.lineTo(sx - 13 + i * 5, sy - 18 + i * .8); ctx.stroke(); }
             ctx.strokeStyle = '#9a4b3d'; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.moveTo(sx - 7, sy - 22); ctx.lineTo(sx - 13, sy - 34);
             ctx.moveTo(sx + 11, sy - 15); ctx.lineTo(sx + 18, sy - 27); ctx.stroke();
+            ctx.fillStyle = '#c7b89b'; ctx.fillRect(sx - 2, sy - 10, 3, 2); ctx.fillRect(sx + 13, sy - 7, 4, 2);
         } else if (prop.type === 'rubble') {
             ctx.fillStyle = '#766957';
             for (const [dx, dy, w, h] of [[-8, -1, 6, 3], [1, -4, 5, 4], [7, 1, 7, 3], [-2, 2, 4, 3]]) {
@@ -4900,19 +5017,27 @@ class CityMap {
             IsoEngine.drawIsoBlock(ctx, sx, sy, 7, '#94a3b8', '#64748b', '#475569');
             ctx.fillStyle = '#cbd5e1'; ctx.fillRect(sx - 3, sy - 8, 5, 1.5);
         } else if (prop.type === 'car_wreck') {
-            IsoEngine.drawIsoBlock(ctx, sx, sy, 16, '#8b3a2b', '#552b28', '#3f2424');
+            ctx.fillStyle = 'rgba(0,0,0,.30)'; ctx.beginPath(); ctx.ellipse(sx, sy + 4, 29, 11, 0, 0, Math.PI * 2); ctx.fill();
+            IsoEngine.drawIsoBlock(ctx, sx, sy, 18, '#b15a3e', '#69352d', '#422724');
+            IsoEngine.drawIsoBlock(ctx, sx - 1, sy - 11, 12, '#89513d', '#49332e', '#302623');
             ctx.fillStyle = '#1f2937';
-            ctx.beginPath(); ctx.ellipse(sx - 9, sy - 2, 4, 6, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(sx + 9, sy - 2, 4, 6, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#7dd3fc'; ctx.fillRect(sx - 5, sy - 15, 8, 4);
-            ctx.strokeStyle = '#f97316'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx - 6, sy - 10); ctx.lineTo(sx + 5, sy - 4); ctx.stroke();
+            for (const [wx, wy] of [[-18, -2], [17, -2]]) { ctx.beginPath(); ctx.ellipse(sx + wx, sy + wy, 5, 8, -.18, 0, Math.PI * 2); ctx.fill(); }
+            ctx.fillStyle = '#233746'; ctx.beginPath(); ctx.moveTo(sx - 10, sy - 20); ctx.lineTo(sx + 4, sy - 20); ctx.lineTo(sx + 11, sy - 13); ctx.lineTo(sx - 7, sy - 13); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#7dd3fc'; ctx.globalAlpha = .72; ctx.fillRect(sx - 8, sy - 19, 8, 5); ctx.fillRect(sx + 1, sy - 19, 7, 5); ctx.globalAlpha = 1;
+            ctx.fillStyle = '#d8d0b6'; ctx.fillRect(sx - 22, sy - 11, 5, 3); ctx.fillRect(sx + 18, sy - 11, 5, 3);
+            ctx.strokeStyle = '#ed7b43'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx - 7, sy - 8); ctx.lineTo(sx + 5, sy - 3); ctx.moveTo(sx + 10, sy - 23); ctx.lineTo(sx + 16, sy - 29); ctx.stroke();
+            ctx.fillStyle = '#292825'; ctx.fillRect(sx - 3, sy - 8, 8, 3); ctx.fillRect(sx + 6, sy - 28, 9, 3);
         } else if (prop.type === 'vehicle') {
-            IsoEngine.drawIsoBlock(ctx, sx, sy, 23, '#256d5a', '#17483e', '#12352f');
+            ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.beginPath(); ctx.ellipse(sx, sy + 5, 31, 12, 0, 0, Math.PI * 2); ctx.fill();
+            IsoEngine.drawIsoBlock(ctx, sx, sy, 22, '#3d9277', '#1c594c', '#123b34');
+            IsoEngine.drawIsoBlock(ctx, sx, sy - 10, 15, '#367766', '#1b4c42', '#10362f');
             ctx.fillStyle = '#1e293b';
-            ctx.beginPath(); ctx.ellipse(sx - 14, sy - 2, 5, 7, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(sx + 14, sy - 2, 5, 7, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#7dd3fc'; ctx.beginPath(); ctx.moveTo(sx - 8, sy - 20); ctx.lineTo(sx + 6, sy - 20); ctx.lineTo(sx + 10, sy - 12); ctx.lineTo(sx - 5, sy - 12); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = prop.running ? '#fde68a' : '#f8fafc'; ctx.fillRect(sx - 20, sy - 10, 5, 3); ctx.fillRect(sx + 15, sy - 10, 5, 3);
+            for (const [wx, wy] of [[-20, -2], [19, -2]]) { ctx.beginPath(); ctx.ellipse(sx + wx, sy + wy, 5, 8, -.18, 0, Math.PI * 2); ctx.fill(); }
+            ctx.fillStyle = '#84cfe0'; ctx.beginPath(); ctx.moveTo(sx - 10, sy - 23); ctx.lineTo(sx + 7, sy - 23); ctx.lineTo(sx + 13, sy - 15); ctx.lineTo(sx - 6, sy - 15); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#c9d9d6'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx + 1, sy - 23); ctx.lineTo(sx + 3, sy - 15); ctx.stroke();
+            ctx.fillStyle = prop.running ? '#fde68a' : '#f8fafc'; ctx.fillRect(sx - 24, sy - 10, 6, 4); ctx.fillRect(sx + 18, sy - 10, 6, 4);
+            ctx.fillStyle = '#8a3f35'; ctx.fillRect(sx - 13, sy - 9, 6, 2); ctx.fillRect(sx + 6, sy - 9, 6, 2);
+            ctx.strokeStyle = 'rgba(220,226,218,.65)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx - 23, sy - 3); ctx.lineTo(sx + 23, sy - 3); ctx.stroke();
             const modules = prop.vehicleEquipment || [];
             if (modules.includes('vehicle_headlights')) {
                 ctx.fillStyle = '#fef3c7'; ctx.fillRect(sx - 21, sy - 11, 6, 4); ctx.fillRect(sx + 15, sy - 11, 6, 4);
@@ -4926,16 +5051,19 @@ class CityMap {
                 ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(sx - 15, sy - 8); ctx.lineTo(sx + 15, sy - 8); ctx.lineTo(sx + 19, sy - 4); ctx.lineTo(sx - 19, sy - 4); ctx.closePath(); ctx.fill();
             }
         } else if (prop.type === 'industrial_machine') {
-            IsoEngine.drawIsoBlock(ctx, sx, sy, 20, '#64748b', '#475569', '#334155');
-            ctx.fillStyle = '#f59e0b'; ctx.fillRect(sx - 5, sy - 23, 10, 3);
-            ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(sx, sy - 11, 5, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx - 3, sy - 11); ctx.lineTo(sx + 3, sy - 11); ctx.moveTo(sx, sy - 14); ctx.lineTo(sx, sy - 8); ctx.stroke();
+            IsoEngine.drawIsoBlock(ctx, sx, sy, 22, '#8a9699', '#536168', '#354249');
+            IsoEngine.drawIsoBlock(ctx, sx - 2, sy - 15, 13, '#66777b', '#3c4b50', '#29363a');
+            ctx.fillStyle = '#f59e0b'; ctx.fillRect(sx - 12, sy - 25, 7, 3); ctx.fillRect(sx + 8, sy - 25, 7, 3);
+            ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(sx, sy - 11, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy - 11, 3, 0, Math.PI * 2); ctx.moveTo(sx - 4, sy - 11); ctx.lineTo(sx + 4, sy - 11); ctx.moveTo(sx, sy - 15); ctx.lineTo(sx, sy - 7); ctx.stroke();
+            ctx.strokeStyle = '#bfc7c5'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx - 15, sy - 4); ctx.lineTo(sx + 15, sy + 1); ctx.stroke();
         } else if (prop.type === 'generator_wreck') {
-            IsoEngine.drawIsoBlock(ctx, sx, sy, 20, '#475569', '#334155', '#1e293b');
-            ctx.fillStyle = '#f97316'; ctx.fillRect(sx - 9, sy - 24, 18, 5);
-            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.arc(sx, sy - 11, 7, 0, Math.PI * 2); ctx.stroke();
-            ctx.fillStyle = '#ef4444'; ctx.fillRect(sx + 7, sy - 17, 3, 7);
+            IsoEngine.drawIsoBlock(ctx, sx, sy, 22, '#697980', '#38474f', '#27343a');
+            IsoEngine.drawIsoBlock(ctx, sx - 2, sy - 15, 10, '#89999a', '#4d6065', '#34454b');
+            ctx.fillStyle = '#f97316'; ctx.fillRect(sx - 12, sy - 26, 18, 4);
+            ctx.strokeStyle = '#d0d9d7'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(sx - 1, sy - 11, 7, 0, Math.PI * 2); ctx.moveTo(sx - 7, sy - 11); ctx.lineTo(sx + 5, sy - 11); ctx.moveTo(sx - 1, sy - 17); ctx.lineTo(sx - 1, sy - 5); ctx.stroke();
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(sx + 9, sy - 18, 4, 8); ctx.fillStyle = '#facc15'; ctx.fillRect(sx - 14, sy - 13, 4, 4);
         }
         ctx.restore();
     }
@@ -5426,6 +5554,8 @@ class Player extends Entity {
         this.sprintSpeed = 4.2;
         this.aimAngle = 0; // 面向世界角度 (弧度)
         this.facingScreenX = 1;
+        this.walkCycle = 0;
+        this.isWalking = false;
 
         // 戰術翻滾狀態
         this.isDodging = false;
@@ -5604,6 +5734,8 @@ class Player extends Entity {
         }
 
         const walking = !game?.drivingVehicle && (input.isMoveUp() || input.isMoveDown() || input.isMoveLeft() || input.isMoveRight());
+        this.isWalking = walking;
+        this.walkCycle = (this.walkCycle || 0) + dt * (walking ? (isSprinting ? 15 : 10) : 2.4);
         this.stepSoundTimer = Math.max(0, this.stepSoundTimer - dt);
         if (walking && this.stepSoundTimer <= 0) {
             game?.sound?.play('step');
@@ -5652,6 +5784,13 @@ class Player extends Entity {
         const activeSlot = inventory.hotbar[input.selectedHotbarIndex];
         const groundLootTarget = game?.aimTarget?.kind === 'ground_loot' ? game.aimTarget.object : null;
         if (groundLootTarget && input.isRightClickTriggered()) statusMsg = this.pickupGroundLoot(groundLootTarget, inventory, game);
+
+        // Use the highlighted stair marker so floor changes are deliberate and
+        // happen only when the player is close enough to the landing.
+        if (game?.aimTarget?.kind === 'stairwell' && input.isRightClickTriggered() &&
+            cityMap.isWithinPlacementRange(Math.round(game.aimTarget.object.x), Math.round(game.aimTarget.object.y), this.x, this.y)) {
+            statusMsg = cityMap.useStairwell(Math.round(game.aimTarget.object.x), Math.round(game.aimTarget.object.y), this) || statusMsg;
+        }
         const chargeTool = activeSlot?.itemDef?.toolType;
         const chargeWeaponId = chargeTool === 'spear' || chargeTool === 'bow' ? chargeTool : (activeSlot?.id === 'stone' ? 'stone' : null);
         const chargingWeapon = !!chargeWeaponId;
@@ -5782,13 +5921,7 @@ class Player extends Entity {
             if (!this.isFlying) { this.floorLevel = 0; this.z = 0; } else this.z = 1.5;
             game.notifications.add(this.isFlying ? '🛠️ 開發者飛行已啟用（F 切換）。' : '🛠️ 開發者飛行已關閉。', '#c4b5fd', 2);
         }
-        const stair = cityMap.getStairwellAt(this.x, this.y, this.floorLevel || 0);
-        if (!stair) this.lastStairwellId = null;
-        const stairMsg = stair && stair.buildingId !== this.lastStairwellId
-            ? cityMap.useStairwell(Math.round(this.x), Math.round(this.y), this)
-            : null;
-        if (stairMsg && stair) this.lastStairwellId = stair.buildingId;
-        statusMsg = stairMsg || this.handleContainerInteraction(interactionDt, input, cityMap.containers, game) || statusMsg;
+        statusMsg = this.handleContainerInteraction(interactionDt, input, cityMap.containers, game) || statusMsg;
 
         return statusMsg;
     }
@@ -6340,6 +6473,8 @@ class Player extends Entity {
      */
     render(ctx, camera, activeSlot = null) {
         const { x: sx, y: sy } = IsoEngine.worldToScreen(this.x, this.y, this.z, camera);
+        const gait = this.isWalking ? Math.sin(this.walkCycle || 0) : 0;
+        const bob = this.isWalking ? Math.abs(gait) * 1.35 : 0;
         const dx = Math.cos(this.aimAngle || 0), dy = Math.sin(this.aimAngle || 0);
         const aimX = dx - dy, aimY = (dx + dy) * 0.5;
         const aimLen = Math.hypot(aimX, aimY) || 1;
@@ -6357,11 +6492,12 @@ class Player extends Entity {
         ctx.ellipse(sx, sy, 10, 5, 0, 0, Math.PI * 2);
         ctx.fill();
 
+        ctx.translate(0, -bob);
         // Body turns in the last horizontal travel direction; weapon aim is independent.
         ctx.save(); ctx.translate(sx, 0); ctx.scale(this.facingScreenX || 1, 1); ctx.translate(-sx, 0);
         // Detailed pixel survivor silhouette: boots, backpack, jacket, face and helmet.
-        ctx.fillStyle = '#111827'; ctx.fillRect(sx - 8, sy - 13, 6, 12); ctx.fillRect(sx + 2, sy - 13, 6, 12);
-        ctx.fillStyle = '#475569'; ctx.fillRect(sx - 9, sy - 3, 7, 4); ctx.fillRect(sx + 1, sy - 3, 8, 4);
+        ctx.fillStyle = '#111827'; ctx.fillRect(sx - 8, sy - 13 + gait * 1.6, 6, 12); ctx.fillRect(sx + 2, sy - 13 - gait * 1.6, 6, 12);
+        ctx.fillStyle = '#475569'; ctx.fillRect(sx - 9, sy - 3 + gait * 1.6, 7, 4); ctx.fillRect(sx + 1, sy - 3 - gait * 1.6, 8, 4);
         ctx.fillStyle = '#713f12'; ctx.fillRect(sx - 12, sy - 31, 6, 16);
         ctx.fillStyle = '#b7793c'; ctx.fillRect(sx - 11, sy - 29, 4, 9);
         ctx.fillStyle = '#1e3a8a'; ctx.fillRect(sx - 7, sy - 27, 14, 15);
@@ -6380,7 +6516,9 @@ class Player extends Entity {
         if (activeSlot?.type === 'weapon') {
             const recoil = this.attackAnimationKind === 'fire' && this.attackAnimation > 0 ? 5 : 0;
             const facingLeft = nx < -0.001;
-            const swing = this.attackAnimationKind === 'swing' && this.attackAnimation > 0 ? (animation - 0.5) * 1.7 * (facingLeft ? -1 : 1) : 0;
+            const swingPhase = 1 - Math.max(0, this.attackAnimation) / 0.34;
+            const swing = this.attackAnimationKind === 'swing' && this.attackAnimation > 0
+                ? (swingPhase * 1.65 - 0.82) * (facingLeft ? 1 : -1) : 0;
             const localAim = Math.atan2(ny, facingLeft ? -nx : nx);
             ctx.save(); ctx.translate(handX - nx * recoil, handY); ctx.scale(facingLeft ? -1 : 1, 1); ctx.rotate(localAim + swing);
             ArtRenderer.renderItem(ctx, { type: 'weapon', id: activeSlot.id, itemDef: activeSlot.itemDef, weaponDef: activeSlot.weaponDef }, 7, 0, 25);
@@ -6388,7 +6526,10 @@ class Player extends Entity {
         } else if (activeSlot?.type === 'item' && activeSlot.itemDef?.toolType) {
             const facingLeft = nx < -0.001;
             ctx.save(); ctx.translate(handX, handY); ctx.scale(facingLeft ? -1 : 1, 1);
-            ctx.rotate(Math.atan2(ny, facingLeft ? -nx : nx) + (animation - 0.5) * 1.1 * (facingLeft ? -1 : 1));
+            const swingPhase = 1 - Math.max(0, this.attackAnimation) / 0.34;
+            const swing = this.attackAnimationKind === 'swing' && this.attackAnimation > 0
+                ? (swingPhase * 1.65 - 0.82) * (facingLeft ? 1 : -1) : 0;
+            ctx.rotate(Math.atan2(ny, facingLeft ? -nx : nx) + swing);
             ArtRenderer.renderItem(ctx, activeSlot.itemDef, 6, 0, 24); ctx.restore();
         }
         if (charge > 0) {
@@ -9273,7 +9414,7 @@ class HUD {
             ctx.fillText(button.label, x+w/2, y+h/2+5, w-18);
         }
         if (game.rebindingAction) { ctx.fillStyle='#fde68a'; ctx.font='bold 14px sans-serif'; ctx.fillText('請按下新的按鍵；按 ESC 取消。',cx,H-34); }
-        else if (game.menuPage === 'main') { ctx.fillStyle='#38bdf8'; ctx.font='bold 13px sans-serif'; ctx.fillText('作者：郭人華',cx,H-28); }
+        else if (game.menuPage === 'main') { ctx.fillStyle='#38bdf8'; ctx.font='bold 13px sans-serif'; ctx.fillText('作者：郭人華・陳彥竹・劉澈',cx,H-28); }
         ctx.restore();
     }
 
@@ -10331,7 +10472,10 @@ class Game {
         for (const stair of this.cityMap.stairwells) {
             const building = this.cityMap.buildings.find(candidate => candidate.id === stair.buildingId);
             const name = building?.name || '高樓';
-            consider(stair, 'landmark', `${name}樓梯間`, '走上樓梯即可前往其他樓層', 3, 30);
+            if (stair.floor === (this.player.floorLevel || 0)) {
+                const directionName = stair.direction === 'up' ? '上樓梯' : '下樓梯';
+                consider(stair, 'stairwell', `${name}${directionName}`, '靠近後右鍵點擊前往相鄰樓層', 5, 30);
+            }
         }
         for (const building of this.cityMap.buildings) for (const door of building.doors || []) {
             const closed = this.cityMap.closedDoorKeys.has(`${door.x},${door.y}`);
