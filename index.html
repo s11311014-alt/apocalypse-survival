@@ -1294,6 +1294,13 @@ class PixelArt {
             ctx.fillStyle = top;
             ctx.beginPath(); ctx.moveTo(x - 18, y - 2); ctx.lineTo(x, y - 11); ctx.lineTo(x + 18, y - 2); ctx.lineTo(x, y + 7); ctx.closePath(); ctx.fill();
         };
+        const prism = (cx, topY, w, d, h, top, front, side) => {
+            const left=[cx-w/2,topY], rear=[cx,topY-d/2], right=[cx+w/2,topY], frontTop=[cx,topY+d/2];
+            ctx.fillStyle=front;ctx.strokeStyle='#17212b';ctx.lineWidth=1;
+            ctx.beginPath();ctx.moveTo(...left);ctx.lineTo(...frontTop);ctx.lineTo(frontTop[0],frontTop[1]+h);ctx.lineTo(left[0],left[1]+h);ctx.closePath();ctx.fill();ctx.stroke();
+            ctx.fillStyle=side;ctx.beginPath();ctx.moveTo(...frontTop);ctx.lineTo(...right);ctx.lineTo(right[0],right[1]+h);ctx.lineTo(frontTop[0],frontTop[1]+h);ctx.closePath();ctx.fill();ctx.stroke();
+            ctx.fillStyle=top;ctx.beginPath();ctx.moveTo(...left);ctx.lineTo(...rear);ctx.lineTo(...right);ctx.lineTo(...frontTop);ctx.closePath();ctx.fill();ctx.stroke();
+        };
         const type = prop.type;
         if (type === 'power_wire' || type === 'gas_pipe') return false;
         ctx.save();
@@ -1309,21 +1316,23 @@ class PixelArt {
         } else if (type === 'workbench' || type === 'metal_workbench' || type === 'weapon_workbench') {
             const metal = type !== 'workbench';
             platform(metal ? '#84929a' : '#b77a43', metal ? '#505c63' : '#704326', metal ? '#39434a' : '#4a2b1b');
-            // Thick tabletop, apron, four visible legs and a lower brace.
-            px(-12, -10, 24, 3, metal ? '#b6c2c9' : '#e0ae72'); px(-12, -7, 24, 3, metal ? '#59666d' : '#704326');
-            px(-11, -5, 3, 11, metal ? '#64737b' : '#75472a'); px(8, -5, 3, 11, metal ? '#64737b' : '#75472a');
-            px(-10, 2, 19, 2, metal ? '#9ba9ad' : '#b7804e');
-            px(-5, -14, 4, 2, '#d8e0e4'); px(3, -14, 3, 2, '#cf4940');
-            if (type === 'weapon_workbench') { px(-2, -17, 2, 5, '#26303a'); px(-4, -17, 2, 2, '#d3d8dc'); }
+            const top = type === 'weapon_workbench' ? '#85513d' : metal ? '#aeb9bd' : '#d39a5c';
+            prism(x, y - 13, 31, 17, 5, top, metal ? '#536168' : '#754628', metal ? '#39454b' : '#4b2d1c');
+            // Four separated legs leave a readable air gap beneath the slab.
+            px(-13, -8, 3, 12, metal ? '#64737b' : '#75472a'); px(10, -8, 3, 12, metal ? '#56656b' : '#5c3822');
+            px(-11, 1, 21, 2, metal ? '#9ba9ad' : '#b7804e');
+            px(-6, -16, 4, 2, '#d8e0e4'); px(4, -16, 3, 2, '#cf4940');
+            if (type === 'weapon_workbench') { px(-2, -20, 2, 6, '#26303a'); px(-4, -20, 2, 2, '#d3d8dc'); }
         } else if (type === 'storage_box') {
             platform('#b36e36', '#75421e', '#512b18');
-            px(-12, -10, 24, 5, '#96572b'); px(-12, -5, 24, 2, '#6d3d22');
-            px(-2, -10, 4, 7, '#e6b842'); px(-10, -9, 2, 3, '#d08b47'); px(8, -9, 2, 3, '#d08b47');
+            prism(x, y - 14, 27, 16, 13, '#b77a43', '#75421e', '#512b18');
+            ctx.strokeStyle='#d99a52';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-10,y-17);ctx.lineTo(x,y-12);ctx.lineTo(x+10,y-17);ctx.stroke();
+            px(-2, -13, 4, 6, '#e6b842'); px(-10, -17, 2, 4, '#d08b47'); px(8, -17, 2, 4, '#d08b47');
         } else if (type === 'battery') {
             platform('#4d8052', '#2c5438', '#1f3b2d');
-            px(-8, -19, 16, 15, '#367447'); px(-5, -16, 10, 8, '#56a15b');
-            px(-2, -21, 4, 2, '#e8e4b7'); px(-2, -13, 4, 2, '#f0df78');
-            px(-4, -3, 8, 2, '#c5db70');
+            prism(x, y - 24, 19, 14, 21, '#62a866', '#367447', '#245438');
+            px(-5, -24, 10, 7, '#56a15b'); px(-3, -28, 4, 4, '#e8e4b7'); px(-2, -16, 4, 3, '#f0df78');
+            px(-5, -7, 10, 2, '#c5db70');
         } else if (type === 'wind_generator') {
             platform('#7b8589', '#4a555a', '#313b40');
             px(-3, -19, 6, 10, '#9aa7ad'); px(-2, -31, 4, 12, '#d9e1e4');
@@ -1331,27 +1340,28 @@ class PixelArt {
             px(-3, -35, 6, 4, '#f1c75b');
         } else if (type === 'diesel_engine') {
             platform('#59656b', '#343e43', '#252d31');
-            px(-12, -14, 24, 10, '#5f6d72'); px(-8, -18, 13, 5, '#879398');
-            px(-10, -11, 5, 3, '#252e32'); px(2, -11, 7, 3, '#2b3438');
-            px(7, -21, 3, 6, '#b87935'); px(-3, -20, 4, 3, prop.running ? '#ffd166' : '#859096');
+            prism(x, y - 17, 28, 17, 15, '#899598', '#5f6d72', '#354148');
+            px(-8, -24, 13, 5, '#a2abad'); px(-10, -14, 5, 4, '#252e32'); px(2, -14, 7, 4, '#2b3438');
+            px(8, -24, 3, 7, '#b87935'); px(-3, -25, 4, 4, prop.running ? '#ffd166' : '#859096');
         } else if (type === 'wood_retort') {
             platform('#68747a', '#414a50', '#2b3439');
-            px(-8, -24, 16, 18, '#77858a'); px(-5, -21, 10, 12, '#9da9aa');
-            px(-3, -18, 6, 2, '#333e42'); px(-7, -5, 14, 2, '#313a3d');
+            prism(x, y - 30, 19, 16, 25, '#b1b7b2', '#77858a', '#4b595f');
+            ctx.fillStyle='#aab2ae';ctx.strokeStyle='#303a3e';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x,y-30,9,4,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+            px(-5, -26, 10, 11, '#9da9aa'); px(-3, -23, 6, 2, '#333e42'); px(-7, -5, 14, 2, '#313a3d');
             px(8, -20, 5, 3, prop.gasPipeConnected ? '#54c9ec' : '#57666a');
             if (prop.isHeated) { px(-5, -4, 10, 2, '#f47c30'); px(-2, -7, 4, 3, '#ffd166'); }
         } else if (type === 'camp_lantern') {
             platform('#565d61', '#353b3f', '#252a2e');
-            px(-2, -21, 4, 12, '#87959a'); px(-6, -25, 12, 9, '#4d6267');
-            px(-3, -23, 6, 5, '#ffd166'); px(-1, -29, 2, 4, '#a8b0ac');
+            prism(x, y - 24, 15, 11, 13, '#809092', '#435158', '#2c393d');
+            px(-4, -21, 8, 8, '#ffd166'); px(-1, -29, 2, 5, '#a8b0ac'); px(-5, -26, 10, 2, '#b9c3c0');
         } else if (type === 'bed') {
             // Folding cot: tubular frame, four legs, deep mattress and pillow.
             platform('#59646a', '#39444a', '#283238');
             px(-14, -18, 2, 20, '#aab6b8'); px(12, -18, 2, 20, '#7b898c');
             px(-13, -16, 26, 3, '#59656a'); px(-13, -4, 26, 3, '#38444a');
             px(-14, 1, 3, 7, '#c1c9c7'); px(11, 1, 3, 7, '#899799');
-            px(-12, -17, 24, 4, '#d5d0bd'); px(-12, -13, 24, 8, '#9c514a');
-            px(-12, -5, 24, 3, '#713934'); px(-10, -18, 10, 4, '#f1e7ce');
+            prism(x, y - 19, 27, 16, 6, '#e2ddcb', '#a85950', '#713934');
+            px(-10, -18, 10, 4, '#f1e7ce');
             px(-1, -11, 9, 2, '#c97569'); px(3, -7, 8, 2, '#c97569');
             px(-17, -17, 2, 7, '#d6dedb'); px(15, -17, 2, 7, '#a5b1af');
         } else if (type === 'rabbit_trap') {
@@ -5566,6 +5576,7 @@ class Player extends Entity {
             if (input.isMoveRight()) screenDx += 1;
 
             if (screenDx !== 0 || screenDy !== 0) {
+                if (screenDx !== 0) this.facingScreenX = Math.sign(screenDx);
                 const screenLen = Math.hypot(screenDx, screenDy);
                 const ndx = screenDx / screenLen;
                 const ndy = screenDy / screenLen;
@@ -6355,10 +6366,11 @@ class Player extends Entity {
         ctx.fillStyle = '#b7793c'; ctx.fillRect(sx - 11, sy - 29, 4, 9);
         ctx.fillStyle = '#1e3a8a'; ctx.fillRect(sx - 7, sy - 27, 14, 15);
         ctx.fillStyle = '#334155'; ctx.fillRect(sx - 8, sy - 15, 16, 4);
-        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(sx - 5, sy - 24, 3, 3); ctx.fillRect(sx + 3, sy - 24, 3, 3);
-        ctx.fillStyle = '#d6a45b'; ctx.fillRect(sx - 5, sy - 37, 10, 10);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(sx + 2, sy - 24, 3, 3);
+        ctx.fillStyle = '#d6a45b'; ctx.fillRect(sx - 4, sy - 37, 9, 10); ctx.fillRect(sx + 4, sy - 33, 3, 3);
         ctx.fillStyle = '#1f2937'; ctx.fillRect(sx - 7, sy - 39, 14, 6); ctx.fillRect(sx - 5, sy - 42, 10, 4);
         ctx.fillStyle = '#fbbf24'; ctx.fillRect(sx - 1, sy - 34, 2, 2);
+        ctx.fillStyle = '#111827'; ctx.fillRect(sx + 4, sy - 24, 2, 2);
         ctx.restore();
 
         const handX = sx + nx * (8 + animation * 7 - charge * 5);
