@@ -1236,10 +1236,10 @@ class IsoEngine {
 // Every map tile has an explicit 3D ground color. Missing types used to fall
 // through to one muddy brown, which made the floor look like it had vanished.
 const PALETTE={
- 0:'#30343a',1:'#c3c8cc',2:'#536044',3:'#3e7181',4:'#54877b',5:'#737b83',6:'#4b4e52',7:'#a18361',8:'#545d66',9:'#858b91',
+ 0:'#30343a',1:'#9da4a8',2:'#536044',3:'#3e7181',4:'#54877b',5:'#737b83',6:'#4b4e52',7:'#a18361',8:'#545d66',9:'#858b91',
  10:'#77756f',11:'#c4a56c',12:'#4d7841',13:'#a47a4a',14:'#806348',15:'#76573b',16:'#685f50',17:'#3e6845',18:'#256b8c',19:'#a28a60',20:'#9a7045',
  21:'#355d34',22:'#777d80',23:'#67934b',24:'#59616a',25:'#69614e',26:'#32789a',27:'#286b91',28:'#858f95',29:'#c4a569',30:'#d9e6ee',31:'#c9a96b',32:'#548451',
- 33:'#98643a',34:'#a18b61',35:'#87919b',36:'#8b6543',37:'#d1d5d8',38:'#79512d',39:'#a87545',40:'#825431'
+ 33:'#98643a',34:'#a18b61',35:'#87919b',36:'#8b6543',37:'#a7adb1',38:'#79512d',39:'#a87545',40:'#825431'
 };
 function rgb(h,k=1){const n=parseInt(h.slice(1),16);return [((n>>16)&255)/255*k,((n>>8)&255)/255*k,(n&255)/255*k];}
 class VoxelRenderer{
@@ -1322,11 +1322,26 @@ class PixelArt {
             prism(x, y - 13, 31, 17, 5, top, metal ? '#536168' : '#754628', metal ? '#39454b' : '#4b2d1c');
             // Four separated legs leave a readable air gap beneath the slab.
             px(-13, -8, 3, 12, metal ? '#64737b' : '#75472a'); px(10, -8, 3, 12, metal ? '#56656b' : '#5c3822');
+            px(-11, -11, 2, 5, metal ? '#8c999e' : '#9b6135'); px(9, -11, 2, 5, metal ? '#78868b' : '#704326');
             px(-11, 1, 21, 2, metal ? '#9ba9ad' : '#b7804e');
             px(-6, -16, 4, 2, '#d8e0e4'); px(4, -16, 3, 2, '#cf4940');
             px(-13, -10, 3, 3, '#263039'); px(10, -10, 3, 3, '#263039');
             ctx.fillStyle = '#d6dde0'; ctx.beginPath(); ctx.arc(x - 8, y - 17, 1.2, 0, Math.PI * 2); ctx.arc(x + 8, y - 17, 1.2, 0, Math.PI * 2); ctx.fill();
-            if (type === 'weapon_workbench') { px(-2, -20, 2, 6, '#26303a'); px(-4, -20, 2, 2, '#d3d8dc'); }
+            if (type === 'workbench') {
+                px(-2, -15, 2, 3, '#49301d'); px(2, -15, 2, 3, '#49301d');
+                px(-5, -11, 3, 2, '#d4b077'); px(4, -11, 3, 2, '#8f5128');
+            } else if (type === 'metal_workbench') {
+                // Raised steel vise and clamped stock make this silhouette distinct.
+                prism(x + 9, y - 19, 8, 6, 4, '#c1cbce', '#607078', '#3a474d');
+                px(7, -22, 2, 5, '#e2e8ea'); px(12, -22, 2, 5, '#e2e8ea'); px(9, -25, 3, 4, '#ad5650');
+                px(-7, -11, 4, 2, '#e1b94f'); px(-2, -11, 4, 2, '#87969d');
+            } else {
+                // Weapon bench pegboard and recognizable long-gun profile.
+                prism(x - 8, y - 25, 16, 7, 12, '#9a5a40', '#5f382d', '#432a27');
+                px(-15, -15, 2, 8, '#54342a'); px(-3, -15, 2, 8, '#432a27');
+                px(-15, -27, 14, 2, '#30343a'); px(-10, -29, 8, 2, '#c2c8cc');
+                px(-15, -23, 3, 4, '#d3a45c'); px(-4, -23, 3, 4, '#d3a45c');
+            }
         } else if (type === 'storage_box') {
             prism(x, y - 14, 27, 16, 13, '#b77a43', '#75421e', '#512b18');
             px(-11, -2, 4, 5, '#512b18'); px(7, -2, 4, 5, '#512b18');
@@ -1339,11 +1354,14 @@ class PixelArt {
             px(-5, -7, 10, 2, '#c5db70');
             px(-7, -20, 3, 4, '#273b34'); px(4, -20, 3, 4, '#273b34'); px(-6, -19, 2, 2, '#b8d4ac');
             ctx.fillStyle = '#b6c5bd'; ctx.fillRect(x - 7, y - 31, 5, 3); ctx.fillRect(x + 2, y - 31, 5, 3);
+            px(-8, -15, 2, 8, '#8cc57c'); px(-4, -15, 2, 5, '#b3d88e');
+            px(-7, -32, 4, 2, '#d84d49'); px(3, -32, 4, 2, '#d9dfe1');
         } else if (type === 'wind_generator') {
             prism(x, y - 13, 19, 14, 9, '#9da9ad', '#65747b', '#46545a');
             px(-8, -3, 5, 5, '#303a3e'); px(3, -3, 5, 5, '#303a3e');
             px(-3, -20, 6, 10, '#9aa7ad'); px(-2, -31, 4, 12, '#d9e1e4');
             px(-3, -34, 6, 4, '#56666d'); px(-3, -36, 6, 4, '#f1c75b');
+            px(-7, -6, 3, 5, '#38454a'); px(4, -6, 3, 5, '#38454a');
             ctx.fillStyle = '#d6e0e5';
             ctx.beginPath(); ctx.moveTo(x - 3, y - 34); ctx.lineTo(x - 22, y - 40); ctx.lineTo(x - 20, y - 44); ctx.lineTo(x - 2, y - 37); ctx.closePath(); ctx.fill();
             ctx.beginPath(); ctx.moveTo(x + 3, y - 34); ctx.lineTo(x + 21, y - 40); ctx.lineTo(x + 19, y - 44); ctx.lineTo(x + 2, y - 37); ctx.closePath(); ctx.fill();
@@ -1353,10 +1371,13 @@ class PixelArt {
             px(-12, -2, 24, 4, '#252d31'); px(-9, 1, 4, 3, '#11191d'); px(6, 1, 4, 3, '#11191d');
             px(-8, -24, 13, 5, '#a2abad'); px(-10, -14, 5, 4, '#252e32'); px(2, -14, 7, 4, '#2b3438');
             px(8, -24, 3, 7, '#b87935'); px(-3, -25, 4, 4, prop.running ? '#ffd166' : '#859096');
+            ctx.strokeStyle = '#c2cbcd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x - 5, y - 17, 5, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = '#11191d'; ctx.beginPath(); ctx.arc(x - 5, y - 17, 2, 0, Math.PI * 2); ctx.fill();
         } else if (type === 'wood_retort') {
             prism(x, y - 30, 19, 16, 25, '#b1b7b2', '#77858a', '#4b595f');
             px(-7, -5, 4, 5, '#293338'); px(3, -5, 4, 5, '#293338');
             ctx.fillStyle='#aab2ae';ctx.strokeStyle='#303a3e';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x,y-30,9,4,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+            ctx.strokeStyle='#d0d5d1';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x,y-25,9,3,0,0,Math.PI*2);ctx.ellipse(x,y-13,9,3,0,0,Math.PI*2);ctx.stroke();
             px(-5, -26, 10, 11, '#9da9aa'); px(-3, -23, 6, 2, '#333e42'); px(-7, -5, 14, 2, '#313a3d');
             px(8, -20, 5, 3, prop.gasPipeConnected ? '#54c9ec' : '#57666a');
             if (prop.isHeated) { px(-5, -4, 10, 2, '#f47c30'); px(-2, -7, 4, 3, '#ffd166'); }
@@ -1364,6 +1385,8 @@ class PixelArt {
             prism(x, y - 24, 15, 11, 13, '#809092', '#435158', '#2c393d');
             px(-8, -11, 3, 12, '#30393d'); px(5, -11, 3, 12, '#252c30');
             px(-4, -21, 8, 8, '#ffd166'); px(-1, -29, 2, 5, '#a8b0ac'); px(-5, -26, 10, 2, '#b9c3c0');
+            ctx.strokeStyle='#9aa7a9';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-6,y-27);ctx.quadraticCurveTo(x,y-37,x+6,y-27);ctx.stroke();
+            ctx.strokeStyle='#263238';ctx.lineWidth=1;ctx.strokeRect(x-6,y-22,12,10);ctx.beginPath();ctx.moveTo(x,y-22);ctx.lineTo(x,y-12);ctx.moveTo(x-6,y-17);ctx.lineTo(x+6,y-17);ctx.stroke();
         } else if (type === 'bed') {
             // Folding cot: tubular frame, four legs, deep mattress and pillow.
             px(-14, -18, 2, 20, '#aab6b8'); px(12, -18, 2, 20, '#7b898c');
@@ -4515,8 +4538,8 @@ class CityMap {
                         fillColor = ((x + y) % 2 === 0) ? '#18181b' : '#27272a';
                         break;
                     case TILE_TYPES.SIDEWALK:
-                        fillColor = ((x + y) % 2 === 0) ? '#d1d5db' : '#e5e7eb';
-                        strokeColor = '#a3aab1';
+                        fillColor = ((x + y) % 2 === 0) ? '#a7adb1' : '#9ba2a6';
+                        strokeColor = '#737c81';
                         break;
                     case TILE_TYPES.SUBURB_LAWN:
                         fillColor = ((x + y) % 2 === 0) ? '#2e5b27' : '#35682d';
@@ -4626,8 +4649,8 @@ class CityMap {
                         fillColor = '#334155';
                         break;
                     case TILE_TYPES.CONCRETE:
-                        fillColor = ((x + y) % 2 === 0) ? '#d1d5db' : '#e5e7eb';
-                        strokeColor = '#a3aab1';
+                        fillColor = ((x + y) % 2 === 0) ? '#a7adb1' : '#9ba2a6';
+                        strokeColor = '#737c81';
                         break;
                     case TILE_TYPES.DOORWAY:
                         fillColor = '#f59e0b';
@@ -4831,7 +4854,7 @@ class CityMap {
         ctx.fillRect(sx - 2, sy - height - 3, 4, 3);
     }
 
-    renderScenery(ctx, camera, prop, z = 0) {
+    renderScenery(ctx, camera, prop, z = 0, isDriven = false) {
         const { x: sx, y: sy } = IsoEngine.worldToScreen(prop.x, prop.y, z, camera);
         if (!IsoEngine.isVisible(sx, sy, 64, ctx.canvas.width, ctx.canvas.height)) return;
         ctx.save();
@@ -5032,7 +5055,15 @@ class CityMap {
             IsoEngine.drawIsoBlock(ctx, sx, sy - 10, 15, '#367766', '#1b4c42', '#10362f');
             ctx.fillStyle = '#1e293b';
             for (const [wx, wy] of [[-20, -2], [19, -2]]) { ctx.beginPath(); ctx.ellipse(sx + wx, sy + wy, 5, 8, -.18, 0, Math.PI * 2); ctx.fill(); }
-            ctx.fillStyle = '#84cfe0'; ctx.beginPath(); ctx.moveTo(sx - 10, sy - 23); ctx.lineTo(sx + 7, sy - 23); ctx.lineTo(sx + 13, sy - 15); ctx.lineTo(sx - 6, sy - 15); ctx.closePath(); ctx.fill();
+            if (isDriven) {
+                // Draw the player seated behind the windscreen instead of over the car.
+                ctx.fillStyle = '#273548'; ctx.beginPath();
+                ctx.moveTo(sx - 5, sy - 16); ctx.lineTo(sx - 4, sy - 22); ctx.lineTo(sx + 3, sy - 22);
+                ctx.lineTo(sx + 6, sy - 16); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#d6aa83'; ctx.beginPath(); ctx.arc(sx, sy - 21, 3.2, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#342b2a'; ctx.beginPath(); ctx.arc(sx, sy - 22, 3.3, Math.PI, Math.PI * 2); ctx.fill();
+            }
+            ctx.fillStyle = 'rgba(132,207,224,0.74)'; ctx.beginPath(); ctx.moveTo(sx - 10, sy - 23); ctx.lineTo(sx + 7, sy - 23); ctx.lineTo(sx + 13, sy - 15); ctx.lineTo(sx - 6, sy - 15); ctx.closePath(); ctx.fill();
             ctx.strokeStyle = '#c9d9d6'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx + 1, sy - 23); ctx.lineTo(sx + 3, sy - 15); ctx.stroke();
             ctx.fillStyle = prop.running ? '#fde68a' : '#f8fafc'; ctx.fillRect(sx - 24, sy - 10, 6, 4); ctx.fillRect(sx + 18, sy - 10, 6, 4);
             ctx.fillStyle = '#8a3f35'; ctx.fillRect(sx - 13, sy - 9, 6, 2); ctx.fillRect(sx + 6, sy - 9, 6, 2);
@@ -8492,6 +8523,10 @@ class HUD {
         ctx.fillStyle = '#334155'; ctx.fillRect(ui.panel.x + 72, ui.panel.y + 35, 82, 8);
         ctx.fillStyle = fuel > 60 ? '#4ade80' : fuel > 0 ? '#fbbf24' : '#ef4444';
         ctx.fillRect(ui.panel.x + 72, ui.panel.y + 35, 82 * Math.min(1, fuel / 180), 8);
+        ctx.fillStyle = '#fde68a'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText((vehicle.vehicleEquipment || []).includes('vehicle_turret')
+            ? `左鍵開火　步槍彈 ${game.inventory.getItemCount('rifle_ammo')}`
+            : '改裝砲塔後可用左鍵射擊', ui.panel.x + 12, ui.panel.y + 53);
         const button = (rect, text, color) => {
             ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 5); ctx.fill();
             ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
@@ -10603,18 +10638,27 @@ class Game {
             const parts = vehicle.vehicleParts || {};
             const drivingAndAiming = vehicle === this.drivingVehicle && !this.vehicleUI &&
                 !this.vehicleControlCapture && this.input.isAttackPressed() &&
-                equipment.includes('vehicle_turret') && parts.battery;
+                equipment.includes('vehicle_turret');
             if (vehicle === this.drivingVehicle && equipment.includes('vehicle_turret') && this.aimWorld) {
                 vehicle.turretAimAngle = Math.atan2(this.aimWorld.wy - vehicle.y, this.aimWorld.wx - vehicle.x);
             }
             if (drivingAndAiming && vehicle.running) {
                 vehicle.turretCooldown = Math.max(0, (vehicle.turretCooldown || 0) - dt);
-                if (vehicle.turretCooldown <= 0 && this.inventory.removeItem('rifle_ammo', 1)) {
-                    this.bullets.push(new Bullet({ x: vehicle.x, y: vehicle.y, z: (vehicle.z || 0) + 0.65,
-                        angle: vehicle.turretAimAngle, speed: 32, damage: 40, range: 26, projectileType: 'vehicle_turret',
-                        floorLevel: vehicle.floorLevel || 0, buildingId: vehicle.buildingId || null }));
-                    vehicle.turretCooldown = 0.32;
-                    this.sound?.play('gun');
+                if (vehicle.turretCooldown <= 0) {
+                    if (this.inventory.removeItem('rifle_ammo', 1)) {
+                        this.bullets.push(new Bullet({ x: vehicle.x, y: vehicle.y, z: (vehicle.z || 0) + 0.65,
+                            angle: vehicle.turretAimAngle, speed: 32, damage: 40, range: 26,
+                            shooter: 'vehicle', projectileType: 'vehicle_turret',
+                            floorLevel: vehicle.floorLevel || 0, buildingId: vehicle.buildingId || null }));
+                        vehicle.turretCooldown = 0.32;
+                        this.sound?.play('gun');
+                    } else {
+                        vehicle.turretCooldown = 0.8;
+                        if (this.gameTime >= (vehicle.turretNoAmmoNoticeAt || 0)) {
+                            this.notifications.add('車載砲塔需要步槍子彈。', '#fbbf24', 1.4);
+                            vehicle.turretNoAmmoNoticeAt = this.gameTime + 2;
+                        }
+                    }
                 }
                 continue;
             }
@@ -12130,7 +12174,7 @@ class Game {
             if (!this.cityMap.isVisibleToPlayer(prop.x, prop.y, this.player.x, this.player.y, this.player.floorLevel || 0)) continue;
             renderables.push({
                 isoDepth: prop.isoDepth,
-                render: () => this.cityMap.renderScenery(this.ctx, this.camera, prop, floorLevel)
+                render: () => this.cityMap.renderScenery(this.ctx, this.camera, prop, floorLevel, prop === this.drivingVehicle)
             });
         }
 
@@ -12166,7 +12210,7 @@ class Game {
         }
 
         // (D) 主角
-        renderables.push({
+        if (!this.drivingVehicle) renderables.push({
             isoDepth: this.player.isoDepth,
             render: () => this.player.render(this.ctx, this.camera, this.inventory.hotbar[this.input.selectedHotbarIndex])
         });
