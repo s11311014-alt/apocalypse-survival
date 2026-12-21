@@ -102,7 +102,7 @@ html, body {
 
 <canvas id="world3d" aria-hidden="true"></canvas>
 <canvas id="gameCanvas"></canvas>
-<div class="author-watermark">作者: 郭人華</div>
+<div class="author-watermark">作者：郭人華・陳彥竹・劉澈</div>
 
 <script>
 // 2.5D ?急??? - ?格??函??瑁???(?舀 file:/// ???湔暺??)
@@ -1304,10 +1304,9 @@ class PixelArt {
         const type = prop.type;
         if (type === 'power_wire' || type === 'gas_pipe') return false;
         ctx.save();
-        // Keep placed machinery compact so its silhouette fits the tile while
-        // preserving the visible top and two side faces of its iso plinth.
-        ctx.translate(x, y); ctx.scale(0.78, 0.78); ctx.translate(-x, -y);
-        ctx.fillStyle = 'rgba(0,0,0,.30)'; ctx.fillRect(x - 15, y + 6, 30, 5);
+        // Scale each object itself and ground its shadow instead of adding a floating slab.
+        ctx.translate(x, y); ctx.scale(0.88, 0.88); ctx.translate(-x, -y);
+        ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.beginPath(); ctx.ellipse(x, y + 4, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
         if (type === 'campfire') {
             platform('#4f3928', '#382619', '#251a14');
             for (const [ox, oy] of [[-9,-4],[-6,-8],[6,-8],[9,-4]]) {
@@ -1319,7 +1318,6 @@ class PixelArt {
             if (prop.isLit) { px(-2, -11, 2, 3, '#ffd166'); px(1, -9, 2, 2, '#e84a16'); }
         } else if (type === 'workbench' || type === 'metal_workbench' || type === 'weapon_workbench') {
             const metal = type !== 'workbench';
-            platform(metal ? '#84929a' : '#b77a43', metal ? '#505c63' : '#704326', metal ? '#39434a' : '#4a2b1b');
             const top = type === 'weapon_workbench' ? '#85513d' : metal ? '#aeb9bd' : '#d39a5c';
             prism(x, y - 13, 31, 17, 5, top, metal ? '#536168' : '#754628', metal ? '#39454b' : '#4b2d1c');
             // Four separated legs leave a readable air gap beneath the slab.
@@ -1330,20 +1328,20 @@ class PixelArt {
             ctx.fillStyle = '#d6dde0'; ctx.beginPath(); ctx.arc(x - 8, y - 17, 1.2, 0, Math.PI * 2); ctx.arc(x + 8, y - 17, 1.2, 0, Math.PI * 2); ctx.fill();
             if (type === 'weapon_workbench') { px(-2, -20, 2, 6, '#26303a'); px(-4, -20, 2, 2, '#d3d8dc'); }
         } else if (type === 'storage_box') {
-            platform('#b36e36', '#75421e', '#512b18');
             prism(x, y - 14, 27, 16, 13, '#b77a43', '#75421e', '#512b18');
+            px(-11, -2, 4, 5, '#512b18'); px(7, -2, 4, 5, '#512b18');
             ctx.strokeStyle='#d99a52';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-10,y-17);ctx.lineTo(x,y-12);ctx.lineTo(x+10,y-17);ctx.stroke();
             px(-2, -13, 4, 6, '#e6b842'); px(-10, -17, 2, 4, '#d08b47'); px(8, -17, 2, 4, '#d08b47');
         } else if (type === 'battery') {
-            platform('#4d8052', '#2c5438', '#1f3b2d');
             prism(x, y - 24, 19, 14, 21, '#62a866', '#367447', '#245438');
+            px(-7, -4, 3, 6, '#233f31'); px(4, -4, 3, 6, '#233f31');
             px(-5, -24, 10, 7, '#56a15b'); px(-3, -28, 4, 4, '#e8e4b7'); px(-2, -16, 4, 3, '#f0df78');
             px(-5, -7, 10, 2, '#c5db70');
             px(-7, -20, 3, 4, '#273b34'); px(4, -20, 3, 4, '#273b34'); px(-6, -19, 2, 2, '#b8d4ac');
             ctx.fillStyle = '#b6c5bd'; ctx.fillRect(x - 7, y - 31, 5, 3); ctx.fillRect(x + 2, y - 31, 5, 3);
         } else if (type === 'wind_generator') {
-            platform('#7b8589', '#4a555a', '#313b40');
             prism(x, y - 13, 19, 14, 9, '#9da9ad', '#65747b', '#46545a');
+            px(-8, -3, 5, 5, '#303a3e'); px(3, -3, 5, 5, '#303a3e');
             px(-3, -20, 6, 10, '#9aa7ad'); px(-2, -31, 4, 12, '#d9e1e4');
             px(-3, -34, 6, 4, '#56666d'); px(-3, -36, 6, 4, '#f1c75b');
             ctx.fillStyle = '#d6e0e5';
@@ -1351,24 +1349,23 @@ class PixelArt {
             ctx.beginPath(); ctx.moveTo(x + 3, y - 34); ctx.lineTo(x + 21, y - 40); ctx.lineTo(x + 19, y - 44); ctx.lineTo(x + 2, y - 37); ctx.closePath(); ctx.fill();
             ctx.beginPath(); ctx.moveTo(x, y - 36); ctx.lineTo(x - 4, y - 18); ctx.lineTo(x, y - 18); ctx.lineTo(x + 2, y - 35); ctx.closePath(); ctx.fill();
         } else if (type === 'diesel_engine') {
-            platform('#59656b', '#343e43', '#252d31');
             prism(x, y - 17, 28, 17, 15, '#899598', '#5f6d72', '#354148');
+            px(-12, -2, 24, 4, '#252d31'); px(-9, 1, 4, 3, '#11191d'); px(6, 1, 4, 3, '#11191d');
             px(-8, -24, 13, 5, '#a2abad'); px(-10, -14, 5, 4, '#252e32'); px(2, -14, 7, 4, '#2b3438');
             px(8, -24, 3, 7, '#b87935'); px(-3, -25, 4, 4, prop.running ? '#ffd166' : '#859096');
         } else if (type === 'wood_retort') {
-            platform('#68747a', '#414a50', '#2b3439');
             prism(x, y - 30, 19, 16, 25, '#b1b7b2', '#77858a', '#4b595f');
+            px(-7, -5, 4, 5, '#293338'); px(3, -5, 4, 5, '#293338');
             ctx.fillStyle='#aab2ae';ctx.strokeStyle='#303a3e';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x,y-30,9,4,0,0,Math.PI*2);ctx.fill();ctx.stroke();
             px(-5, -26, 10, 11, '#9da9aa'); px(-3, -23, 6, 2, '#333e42'); px(-7, -5, 14, 2, '#313a3d');
             px(8, -20, 5, 3, prop.gasPipeConnected ? '#54c9ec' : '#57666a');
             if (prop.isHeated) { px(-5, -4, 10, 2, '#f47c30'); px(-2, -7, 4, 3, '#ffd166'); }
         } else if (type === 'camp_lantern') {
-            platform('#565d61', '#353b3f', '#252a2e');
             prism(x, y - 24, 15, 11, 13, '#809092', '#435158', '#2c393d');
+            px(-8, -11, 3, 12, '#30393d'); px(5, -11, 3, 12, '#252c30');
             px(-4, -21, 8, 8, '#ffd166'); px(-1, -29, 2, 5, '#a8b0ac'); px(-5, -26, 10, 2, '#b9c3c0');
         } else if (type === 'bed') {
             // Folding cot: tubular frame, four legs, deep mattress and pillow.
-            platform('#59646a', '#39444a', '#283238');
             px(-14, -18, 2, 20, '#aab6b8'); px(12, -18, 2, 20, '#7b898c');
             px(-13, -16, 26, 3, '#59656a'); px(-13, -4, 26, 3, '#38444a');
             px(-14, 1, 3, 7, '#c1c9c7'); px(11, 1, 3, 7, '#899799');
@@ -5028,6 +5025,8 @@ class CityMap {
             ctx.strokeStyle = '#ed7b43'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx - 7, sy - 8); ctx.lineTo(sx + 5, sy - 3); ctx.moveTo(sx + 10, sy - 23); ctx.lineTo(sx + 16, sy - 29); ctx.stroke();
             ctx.fillStyle = '#292825'; ctx.fillRect(sx - 3, sy - 8, 8, 3); ctx.fillRect(sx + 6, sy - 28, 9, 3);
         } else if (prop.type === 'vehicle') {
+            ctx.save();
+            ctx.translate(sx, sy); ctx.scale(1.35, 1.22); ctx.translate(-sx, -sy);
             ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.beginPath(); ctx.ellipse(sx, sy + 5, 31, 12, 0, 0, Math.PI * 2); ctx.fill();
             IsoEngine.drawIsoBlock(ctx, sx, sy, 22, '#3d9277', '#1c594c', '#123b34');
             IsoEngine.drawIsoBlock(ctx, sx, sy - 10, 15, '#367766', '#1b4c42', '#10362f');
@@ -5045,11 +5044,16 @@ class CityMap {
             }
             if (modules.includes('vehicle_turret')) {
                 ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(sx, sy - 18, 5, 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, sy - 18); ctx.lineTo(sx + 9, sy - 23); ctx.stroke();
+                const aim = Number.isFinite(prop.turretAimAngle) ? prop.turretAimAngle : 0;
+                const aimScreen = IsoEngine.worldToScreen(prop.x + Math.cos(aim), prop.y + Math.sin(aim), z, camera);
+                const screenAngle = Math.atan2(aimScreen.y - sy, aimScreen.x - sx);
+                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, sy - 18);
+                ctx.lineTo(sx + Math.cos(screenAngle) * 13, sy - 18 + Math.sin(screenAngle) * 13); ctx.stroke();
             }
             if (modules.includes('vehicle_ram')) {
                 ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(sx - 15, sy - 8); ctx.lineTo(sx + 15, sy - 8); ctx.lineTo(sx + 19, sy - 4); ctx.lineTo(sx - 19, sy - 4); ctx.closePath(); ctx.fill();
             }
+            ctx.restore();
         } else if (prop.type === 'industrial_machine') {
             IsoEngine.drawIsoBlock(ctx, sx, sy, 22, '#8a9699', '#536168', '#354249');
             IsoEngine.drawIsoBlock(ctx, sx - 2, sy - 15, 13, '#66777b', '#3c4b50', '#29363a');
@@ -9154,7 +9158,7 @@ class HUD {
         ctx.textAlign = 'right';
         ctx.fillStyle = '#38bdf8';
         ctx.font = 'bold 12px sans-serif';
-        ctx.fillText('作者: 郭人華', W - 16, H - 16);
+        ctx.fillText('作者：郭人華・陳彥竹・劉澈', W - 16, H - 16);
         ctx.restore();
     }
 
@@ -9414,7 +9418,6 @@ class HUD {
             ctx.fillText(button.label, x+w/2, y+h/2+5, w-18);
         }
         if (game.rebindingAction) { ctx.fillStyle='#fde68a'; ctx.font='bold 14px sans-serif'; ctx.fillText('請按下新的按鍵；按 ESC 取消。',cx,H-34); }
-        else if (game.menuPage === 'main') { ctx.fillStyle='#38bdf8'; ctx.font='bold 13px sans-serif'; ctx.fillText('作者：郭人華・陳彥竹・劉澈',cx,H-28); }
         ctx.restore();
     }
 
@@ -9450,10 +9453,6 @@ class HUD {
         ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
         ctx.font = 'bold 18px sans-serif';
         ctx.fillText('按下 [空白鍵] 重新挑戰', cx, H / 2 + 105);
-
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = 'bold 13px sans-serif';
-        ctx.fillText('作者: 郭人華', cx, H / 2 + 150);
 
         ctx.restore();
     }
@@ -10409,7 +10408,7 @@ class Game {
             }
             if (prop.type === 'vehicle') {
                 consider(prop, 'vehicle', '改裝車輛', this.cityMap.isWithinPlacementRange(Math.round(prop.x), Math.round(prop.y), this.player.x, this.player.y)
-                    ? (prop.running ? '右鍵檢視零件；按 E 下車' : '右鍵檢查零件與改裝') : '走近車輛後右鍵檢查零件', 8, 34);
+                    ? (prop.running ? '右鍵檢視零件；按 E 下車' : '右鍵檢查零件與改裝') : '走近車輛後右鍵檢查零件', 8, 48);
                 continue;
             }
             if (['rabbit', 'deer', 'lizard', 'goat', 'bear', 'fox', 'boar'].includes(prop.type)) {
@@ -10602,6 +10601,23 @@ class Game {
         for (const vehicle of vehicles) {
             const equipment = vehicle.vehicleEquipment || [];
             const parts = vehicle.vehicleParts || {};
+            const drivingAndAiming = vehicle === this.drivingVehicle && !this.vehicleUI &&
+                !this.vehicleControlCapture && this.input.isAttackPressed() &&
+                equipment.includes('vehicle_turret') && parts.battery;
+            if (vehicle === this.drivingVehicle && equipment.includes('vehicle_turret') && this.aimWorld) {
+                vehicle.turretAimAngle = Math.atan2(this.aimWorld.wy - vehicle.y, this.aimWorld.wx - vehicle.x);
+            }
+            if (drivingAndAiming && vehicle.running) {
+                vehicle.turretCooldown = Math.max(0, (vehicle.turretCooldown || 0) - dt);
+                if (vehicle.turretCooldown <= 0 && this.inventory.removeItem('rifle_ammo', 1)) {
+                    this.bullets.push(new Bullet({ x: vehicle.x, y: vehicle.y, z: (vehicle.z || 0) + 0.65,
+                        angle: vehicle.turretAimAngle, speed: 32, damage: 40, range: 26, projectileType: 'vehicle_turret',
+                        floorLevel: vehicle.floorLevel || 0, buildingId: vehicle.buildingId || null }));
+                    vehicle.turretCooldown = 0.32;
+                    this.sound?.play('gun');
+                }
+                continue;
+            }
             if (vehicle.running && equipment.includes('vehicle_turret') && parts.battery) {
                 vehicle.turretCooldown = Math.max(0, (vehicle.turretCooldown || 0) - dt);
                 if (vehicle.turretCooldown <= 0) {
@@ -11556,7 +11572,7 @@ class Game {
             vehicle.speed ||= 0;
             if (vehicle.running) {
                 if (brake) vehicle.speed = Math.max(-2.5, vehicle.speed - 7.0 * dt);
-                else if (throttle) vehicle.speed = Math.min(5.6, vehicle.speed + 4.0 * dt);
+                else if (throttle) vehicle.speed = Math.min(8.2, vehicle.speed + 6.2 * dt);
                 else if (vehicle.speed > 0) vehicle.speed = Math.max(0, vehicle.speed - 0.55 * dt);
                 else vehicle.speed = Math.min(0, vehicle.speed + 0.55 * dt);
             } else vehicle.speed = 0;
